@@ -100,5 +100,5 @@ type calendarRegex struct {
 }
 
 func (c calendarRegex) MatchString(s string) bool {
-	return c.re.MatchString(s) && (!c.calendar || RealDate(s))
+	return c.re.MatchString(s) && (!c.calendar || (RealDate(s) && UTCYearInRange(s)))
 }

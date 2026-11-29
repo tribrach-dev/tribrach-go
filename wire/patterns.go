@@ -15,12 +15,47 @@ type Pattern struct {
 	Regex string
 	Tree  Tree
 	// Calendar: the YYYY-MM-DD the string starts with must be a day that
-	// exists, which no tree or regex says (core's Pat.calendar).
+	// exists, and an instant's time in UTC must stay within years 0000 to
+	// 9999, which no tree or regex says (core's Pat.calendar).
 	Calendar bool
 }
 
 // Check reports whether s matches the pattern.
-func (p Pattern) Check(s string) bool { return p.Tree.Match(s) && (!p.Calendar || RealDate(s)) }
+func (p Pattern) Check(s string) bool {
+	return p.Tree.Match(s) && (!p.Calendar || (RealDate(s) && UTCYearInRange(s)))
+}
+
+// UTCYearInRange reports whether an instant (…THH:MM:SS then Z or an
+// offset) still has a four-digit year in UTC. Only 0000-01-01 with a
+// positive offset and 9999-12-31 with a negative one can fail.
+func UTCYearInRange(s string) bool {
+	if len(s) <= 20 {
+		return true
+	}
+	if len(s) < 25 {
+		return true // not an instant's shape; the tree decides
+	}
+	num := func(a, b int) int {
+		n := 0
+		for _, c := range s[a:b] {
+			if c < '0' || c > '9' {
+				return -1
+			}
+			n = n*10 + int(c-'0')
+		}
+		return n
+	}
+	secs := num(11, 13)*3600 + num(14, 16)*60 + num(17, 19)
+	off := num(20, 22)*3600 + num(23, 25)*60
+	y, m, d := num(0, 4), num(5, 7), num(8, 10)
+	switch s[19] {
+	case '+':
+		return !(y == 0 && m == 1 && d == 1) || off <= secs
+	case '-':
+		return !(y == 9999 && m == 12 && d == 31) || secs+off < 86400
+	}
+	return true
+}
 
 // RealDate reports whether the YYYY-MM-DD at the start of s is a day that
 // exists in the proleptic Gregorian calendar.
