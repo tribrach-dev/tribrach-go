@@ -263,7 +263,8 @@ func (r *Reader) Decimal(v any, path string, b IntBounds) int64 {
 }
 
 // Instant reads an RFC 3339 instant to the second, at any offset. As in
-// core, the day must exist: 2026-02-30 and 2026-02-29 are errors.
+// core, the day must exist (2026-02-30 and 2026-02-29 are errors), and the
+// time in UTC must stay within years 0000 to 9999.
 func (r *Reader) Instant(v any, path string) time.Time {
 	s, ok := v.(string)
 	if !ok || !instantPattern.Check(s) {
