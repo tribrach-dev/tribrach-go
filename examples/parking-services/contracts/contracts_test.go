@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -55,6 +56,46 @@ func TestVerdicts(t *testing.T) {
 		t.Fatalf("only %d verdicts; is ../core vendored?", total)
 	}
 	t.Logf("%d verdicts agree", total)
+}
+
+// TestVersions checks the v1 and v2 decoders against core's Version
+// objects (Meters.requestVersion and Meters.responseVersion). On each case
+// the v2 decoder reads the v1 message and writes the v2 one, and the v1
+// decoder reads the v2 message and writes the v1 one; a v2 message with no
+// v1 form must be refused by the v1 decoder.
+func TestVersions(t *testing.T) {
+	total := 0
+	for _, file := range []string{"meters.start.request.json", "meters.start.response.json"} {
+		var f exchanges.Versions
+		if err := exchanges.Load(filepath.Join("../core/versions", file), "tribrach.versions.v1", &f); err != nil {
+			t.Fatal(err)
+		}
+		oldName := fmt.Sprintf("%s.v%d.%s", f.Contract, f.From, f.Message)
+		newName := fmt.Sprintf("%s.v%d.%s", f.Contract, f.To, f.Message)
+		oldC, newC := codecs[oldName], codecs[newName]
+		for i, k := range f.Cases {
+			total++
+			if out, err := newC.encode(k.New); err != nil || !exchanges.SameJSON(out, k.New) {
+				t.Errorf("%s case %d: %s reads %s as %s (%v)", file, i, newName, k.New, out, err)
+			}
+			if string(k.Old) == "null" {
+				if oldC.decode(k.New) == nil {
+					t.Errorf("%s case %d: %s accepts %s, which v%d can't hold (%s)", file, i, oldName, k.New, f.From, f.Lean)
+				}
+				continue
+			}
+			if out, err := newC.encode(k.Old); err != nil || !exchanges.SameJSON(out, k.New) {
+				t.Errorf("%s case %d: %s reads old %s as %s, %s says %s (%v)", file, i, newName, k.Old, out, f.Lean, k.New, err)
+			}
+			if out, err := oldC.encode(k.New); err != nil || !exchanges.SameJSON(out, k.Old) {
+				t.Errorf("%s case %d: %s reads new %s as %s, %s says %s (%v)", file, i, oldName, k.New, out, f.Lean, k.Old, err)
+			}
+		}
+	}
+	if total < 50 {
+		t.Fatalf("only %d version cases; is ../core vendored?", total)
+	}
+	t.Logf("%d version cases agree", total)
 }
 
 // TestRoundTrips decodes every message in the exchanges and writes it again:

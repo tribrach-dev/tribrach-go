@@ -1,5 +1,5 @@
-// Package exchanges reads core's tribrach.exchanges.v1 and
-// tribrach.verdicts.v1 files, for tests.
+// Package exchanges reads core's tribrach.exchanges.v1,
+// tribrach.verdicts.v1 and tribrach.versions.v1 files, for tests.
 package exchanges
 
 import (
@@ -52,6 +52,22 @@ type Verdicts struct {
 	Cases  []struct {
 		Doc    json.RawMessage `json:"doc"`
 		Accept bool            `json:"accept"`
+	} `json:"cases"`
+}
+
+// Versions is a tribrach.versions.v1 file: what one contract change means
+// for one message on the wire. Old is JSON null when the old revision can't
+// hold the value.
+type Versions struct {
+	Format   string `json:"format"`
+	Contract string `json:"contract"`
+	Message  string `json:"message"`
+	From     int    `json:"from"`
+	To       int    `json:"to"`
+	Lean     string `json:"lean"`
+	Cases    []struct {
+		New json.RawMessage `json:"new"`
+		Old json.RawMessage `json:"old"`
 	} `json:"cases"`
 }
 
