@@ -18,6 +18,12 @@ core exports from Lean.
   schema accepts.
 - **Round trips** (`contracts`): every message in `core/exchanges` decodes
   and writes back as the same JSON.
+- **Versions** (`contracts`): every case in `core/versions`
+  (`tribrach.versions.v1`, from core's `Meters.requestVersion` and
+  `Meters.responseVersion`). The v2 decoder reads each v1 message as its v2
+  form, the v1 decoder reads each v2 message as its v1 form, and the v1
+  decoder refuses a v2 message with no v1 form, such as an EV charging
+  request or a `queued` answer.
 - **Handlers against the model** (`payments`, `meters`): every exchange core
   recorded from the Lean model is replayed over HTTP, against a real
   payments service. The status, the response and the call meters makes to
