@@ -63,7 +63,8 @@ func main() {
 	}
 }
 
+// fail reports a plan that can't be run at all (TRG0601).
 func fail(err error) {
-	fmt.Fprintln(os.Stderr, "TRG0601", err)
+	fmt.Fprintf(os.Stderr, "TRG0601 Tribrach.StorePlan.Plan: the plan can't be run: %v; fix: check -url, and that -dialect and -plan are the files tribrach-data's `lake exe stores` writes\n", err)
 	os.Exit(2)
 }
