@@ -10,6 +10,7 @@ import (
 	"github.com/tribrach-dev/tribrach-go/drift"
 	"github.com/tribrach-dev/tribrach-go/manifest"
 	"github.com/tribrach-dev/tribrach-go/replay"
+	"github.com/tribrach-dev/tribrach-go/storeplan"
 )
 
 func load(t *testing.T, name string, v any) {
@@ -120,5 +121,74 @@ func TestReplay(t *testing.T) {
 	}
 	if got := toJSONMap(t, results); !reflect.DeepEqual(got, file.Expect) {
 		t.Errorf("got %v, want %v", got, file.Expect)
+	}
+}
+
+func TestStorePlan(t *testing.T) {
+	var file struct {
+		Plan storeplan.Plan `json:"plan"`
+		Runs []struct {
+			ID       string          `json:"id"`
+			Run      storeplan.Run   `json:"run"`
+			Outcomes json.RawMessage `json:"outcomes"`
+			Claim    json.RawMessage `json:"claim"`
+		} `json:"runs"`
+	}
+	load(t, "store-plan.json", &file)
+	if len(file.Runs) == 0 {
+		t.Fatal("no runs")
+	}
+	for _, c := range file.Runs {
+		os, err := storeplan.Outcomes(file.Plan, c.Run)
+		if err != nil {
+			t.Fatalf("%s: %v", c.ID, err)
+		}
+		var want any
+		_ = json.Unmarshal(c.Outcomes, &want)
+		if got := toJSONMap(t, os); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s outcomes:\n got  %v\n want %v", c.ID, got, want)
+		}
+		claim, err := storeplan.Evidence(file.Plan, c.Run)
+		if err != nil {
+			t.Fatalf("%s: %v", c.ID, err)
+		}
+		_ = json.Unmarshal(c.Claim, &want)
+		if got := toJSONMap(t, claim); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s claim:\n got  %v\n want %v", c.ID, got, want)
+		}
+		// A run reads back as it was written.
+		b, _ := json.Marshal(c.Run)
+		var again storeplan.Run
+		if err := json.Unmarshal(b, &again); err != nil || !reflect.DeepEqual(toJSONMap(t, again), toJSONMap(t, c.Run)) {
+			t.Errorf("%s: run doesn't read back: %v", c.ID, err)
+		}
+	}
+}
+
+func TestStoreDialectFill(t *testing.T) {
+	var file struct {
+		Dialects []storeplan.Dialect `json:"dialects"`
+		Plan     struct {
+			Plan storeplan.Plan `json:"plan"`
+		} `json:"plan"`
+	}
+	load(t, "store-dialect.json", &file)
+	d := file.Dialects[0]
+	if got := d.NotNullName("items", "name"); got != "items.name" {
+		t.Errorf("not-null name: %q", got)
+	}
+	if !d.ReportsName("X0001") || d.ReportsName("23514") {
+		t.Error("ReportsName disagrees with the dialect's lookup flags")
+	}
+	if got := storeplan.Fill("{a}-{b}-{c}", map[string]string{"a": "{b}", "b": "x"}); got != "{b}-x-{c}" {
+		t.Errorf("Fill: %q", got)
+	}
+	// Every expectation in the table suite's plan parses.
+	for _, c := range file.Plan.Plan.Cases {
+		for i, s := range c.Steps {
+			if _, err := storeplan.ParseExpect(s.Expect); err != nil {
+				t.Errorf("%s step %d: %v", c.ID, i+1, err)
+			}
+		}
 	}
 }

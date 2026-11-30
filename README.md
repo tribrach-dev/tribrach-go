@@ -114,3 +114,25 @@ and matches with one generic matcher, and `wire.json`, which reads each
 input with `Reader` as its schema says and compares what is written back.
 
 Licence: Apache-2.0. Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Running store plans
+
+`storeplan` reads Tribrach run plans (`tribrach.store-plan.v1`) and store
+dialects (`tribrach.store-dialect.v1`), runs a plan through a small driver
+interface, writes what it saw (`tribrach.store-run.v1`), and reads the run
+back as core does: an outcome per case and an evidence claim. It has no
+database code and passes core's `store-plan.json` cases.
+
+Drivers live in their own modules so this one stays free of database
+dependencies. `store/postgres` runs plans on PostgreSQL with pgx, a scratch
+schema per case and one connection per session:
+
+```sh
+cd store/postgres
+go run ./cmd/tribrach-run -url "$DATABASE_URL" \
+  -dialect stores/postgres/dialect.json -plan stores/postgres/plans/tables.json -out run.json
+```
+
+The dialect and plans come from tribrach-data. The command exits 1 when the
+run refutes the plan's claim and 2 when it can't say.
+

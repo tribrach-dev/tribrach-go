@@ -37,6 +37,33 @@ jobs:
           go generate ./...
           git diff --exit-code -- . || { echo "TRG0401 contracts.gen.go is out of date; fix: go generate ./... in examples/parking-services"; exit 1; }
 
+  store-postgres:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        postgres: ["13", "16", "17"]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_PASSWORD: tribrach
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:tribrach@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: store/postgres/go.mod
+      - name: Run plans on PostgreSQL ${{ matrix.postgres }}
+        working-directory: store/postgres
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          go test -count=1 ./...
+
   conformance-copy:
     runs-on: ubuntu-latest
     steps:
