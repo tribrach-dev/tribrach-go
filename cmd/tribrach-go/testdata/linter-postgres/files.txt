@@ -1,0 +1,11 @@
+migrations/001_create_tables.sql
+migrations/002_add_required_column.sql
+migrations/003_add_column_with_default.sql
+migrations/004_index.sql
+migrations/005_index_concurrently.sql
+migrations/006_check.sql
+migrations/007_check_not_valid.sql
+migrations/008_foreign_key.sql
+migrations/009_column_type.sql
+migrations/010_set_not_null.sql
+migrations/011_index_the_safe_way.sql

@@ -10,6 +10,7 @@ import (
 	"github.com/tribrach-dev/tribrach-go/drift"
 	"github.com/tribrach-dev/tribrach-go/manifest"
 	"github.com/tribrach-dev/tribrach-go/replay"
+	"github.com/tribrach-dev/tribrach-go/storefacets"
 	"github.com/tribrach-dev/tribrach-go/storeplan"
 )
 
@@ -189,6 +190,63 @@ func TestStoreDialectFill(t *testing.T) {
 			if _, err := storeplan.ParseExpect(s.Expect); err != nil {
 				t.Errorf("%s step %d: %v", c.ID, i+1, err)
 			}
+		}
+	}
+}
+
+func TestStoreFacets(t *testing.T) {
+	var file struct {
+		Facets storefacets.Facets `json:"facets"`
+		Issues struct {
+			Facets storefacets.Facets `json:"facets"`
+			Expect []string           `json:"expect"`
+		} `json:"issues"`
+		Classify []struct {
+			Statement string          `json:"statement"`
+			Store     string          `json:"store"`
+			Major     int             `json:"major"`
+			Expect    json.RawMessage `json:"expect"`
+		} `json:"classify"`
+		Imports []struct {
+			ID      string          `json:"id"`
+			Tool    string          `json:"tool"`
+			Version string          `json:"version"`
+			Files   []string        `json:"files"`
+			Report  json.RawMessage `json:"report"`
+			Expect  json.RawMessage `json:"expect"`
+		} `json:"imports"`
+	}
+	load(t, "store-facets.json", &file)
+	if got := file.Issues.Facets.Issues(); !reflect.DeepEqual(got, file.Issues.Expect) {
+		t.Errorf("issues: got %v, want %v", got, file.Issues.Expect)
+	}
+	if got := file.Facets.Issues(); len(got) != 0 {
+		t.Errorf("the cases' facets have issues: %v", got)
+	}
+	for _, c := range file.Classify {
+		var want any
+		_ = json.Unmarshal(c.Expect, &want)
+		if got := toJSONMap(t, file.Facets.Classify(c.Store, c.Major, c.Statement)); !reflect.DeepEqual(got, want) {
+			t.Errorf("classify %q: got %v, want %v", c.Statement, got, want)
+		}
+	}
+	for _, c := range file.Imports {
+		l, ok := file.Facets.Linter(c.Tool)
+		if !ok {
+			t.Fatalf("%s: no linter %s", c.ID, c.Tool)
+		}
+		var got any
+		fds, err := l.ReadReport(c.Report)
+		if err != nil {
+			got = map[string]any{"error": err.Error()}
+		} else {
+			rep, unmapped := file.Facets.Claims(l, c.Version, c.Tool+" "+c.Version, c.Files, fds)
+			got = toJSONMap(t, map[string]any{"findings": fds, "report": rep, "unmapped": unmapped})
+		}
+		var want any
+		_ = json.Unmarshal(c.Expect, &want)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("import %s:\n got  %v\n want %v", c.ID, got, want)
 		}
 	}
 }

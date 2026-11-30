@@ -136,3 +136,24 @@ go run ./cmd/tribrach-run -url "$DATABASE_URL" \
 The dialect and plans come from tribrach-data. The command exits 1 when the
 run refutes the plan's claim and 2 when it can't say.
 
+## Linter reports as evidence
+
+`tribrach-go claims` turns a migration linter's own JSON report into
+evidence claims (`tribrach.evidence.v1`), using the mapping for that tool in
+a facets file (`tribrach.store-facets.v1`, such as tribrach-data's
+`stores/postgres/facets.json`). Keep running the linter as you do today and
+add one step:
+
+```sh
+squawk --reporter json migrations/*.sql > squawk.json || true
+tribrach-go claims -facets facets.json -tool squawk -version 2.74.0 \
+  -report squawk.json -o evidence.json migrations/*.sql
+```
+
+There is one claim per facet the linter covers and migration: refuted, with
+the linter's message and the safer form, when it flagged that file for that
+facet, and tested otherwise. `-strict` exits 1 on a refuted claim. The
+`storefacets` package does the reading with no tool-specific code and passes
+core's `store-facets.json` cases; its output matches tribrach-data's
+`examples/linter-postgres` exactly.
+

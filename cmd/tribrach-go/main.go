@@ -3,6 +3,7 @@
 //
 //	tribrach-go stamp [-manifest path] [-n] [packages]
 //	tribrach-go gen -pkg name -o file.go [-n] Name=schema.json ...
+//	tribrach-go claims -facets facets.json -tool name -version v -report report.json [-o out] [-strict] files...
 //
 // stamp writes or updates the //tribrach:stamp line under each
 // //tribrach:link so it matches the manifest. Run it deliberately, after the
@@ -29,9 +30,13 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "gen" {
 		os.Exit(genMain(os.Args[2:]))
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "claims" {
+		os.Exit(claimsMain(os.Args[2:]))
+	}
 	if len(os.Args) < 2 || os.Args[1] != "stamp" {
 		fmt.Fprintln(os.Stderr, "usage: tribrach-go stamp [-manifest path] [-n] [packages]")
 		fmt.Fprintln(os.Stderr, "       tribrach-go gen -pkg name -o file.go [-n] Name=schema.json ...")
+		fmt.Fprintln(os.Stderr, "       tribrach-go claims -facets facets.json -tool name -version v -report report.json [-o out] [-strict] files...")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("stamp", flag.ExitOnError)
