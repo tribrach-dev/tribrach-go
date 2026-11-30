@@ -1,6 +1,6 @@
 name = "tribrach-go"
 kind = "instrument"
-formats = { manifest = "1", vectors = "1" }
-provides = ["link", "purity", "drift", "replay"]
+formats = { manifest = "1", vectors = "1", store-plan = "1", store-run = "1", store-dialect = "1" }
+provides = ["link", "purity", "drift", "replay", "store-run"]
 owns-links = ["tribrach.go"]
 diagnostics = "TRG"

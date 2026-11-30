@@ -1,0 +1,54 @@
+{
+  "format": "tribrach.store-plan.v1",
+  "store": "postgres",
+  "dialect": "postgres.v1",
+  "servers": ">=13 <18",
+  "claim": { "section": "Runner", "subject": "store/postgres", "statement": "the runner sees what PostgreSQL does with sessions, locks and errors" },
+  "setup": ["CREATE TABLE t (id BIGINT CONSTRAINT t_pkey PRIMARY KEY, n BIGINT NOT NULL, doc JSONB)"],
+  "cases": [
+    {
+      "id": "rows", "about": "inserts and a query, with a JSON string and an object",
+      "sessions": ["main"],
+      "steps": [
+        { "session": "main", "sql": "INSERT INTO t (id, n, doc) VALUES ($1, $2, $3)", "params": [1, 10, "x"], "expect": "ok" },
+        { "session": "main", "sql": "INSERT INTO t (id, n, doc) VALUES ($1, $2, $3)", "params": [2, 20, {"k": [1, 2]}], "expect": "ok" },
+        { "session": "main", "sql": "INSERT INTO t (id, n) VALUES ($1, $2)", "params": [3, 30], "expect": "ok" },
+        { "session": "main", "sql": "SELECT id, n, doc FROM t ORDER BY id", "expect": { "rows": [
+          { "id": 1, "n": 10, "doc": "x" }, { "id": 2, "n": 20, "doc": { "k": [1, 2] } }, { "id": 3, "n": 30, "doc": null } ] } }
+      ]
+    },
+    {
+      "id": "refusals", "about": "a not-null failure is named by column, an unknown column by itself",
+      "sessions": ["main"],
+      "steps": [
+        { "session": "main", "sql": "INSERT INTO t (id) VALUES ($1)", "params": [1],
+          "expect": { "refused": { "reason": "check", "detail": "t.n.notNull" }, "code": "23502", "constraint": "t.n" } },
+        { "session": "main", "sql": "INSERT INTO t (id, n, colour) VALUES (1, 1, 'red')",
+          "expect": { "refused": { "reason": "unknown-column", "detail": "colour" }, "code": "42703", "constraint": "colour" } }
+      ]
+    },
+    {
+      "id": "writer-waits", "about": "a second writer of the same key waits for the first, then is refused",
+      "sessions": ["a", "b"],
+      "steps": [
+        { "session": "a", "begin": true, "expect": "ok" },
+        { "session": "a", "sql": "INSERT INTO t (id, n) VALUES (1, 1)", "expect": "ok" },
+        { "session": "b", "sql": "INSERT INTO t (id, n) VALUES (1, 2)", "expect": { "blocks": 300 } },
+        { "session": "a", "commit": true, "expect": "ok" },
+        { "session": "b", "await": true,
+          "expect": { "refused": { "reason": "primary-key", "detail": "id" }, "code": "23505", "constraint": "t_pkey" } }
+      ]
+    },
+    {
+      "id": "lock-probe", "about": "adding a column holds an access exclusive lock until the transaction ends",
+      "sessions": ["a", "b"],
+      "steps": [
+        { "session": "a", "begin": true, "expect": "ok" },
+        { "session": "a", "sql": "ALTER TABLE t ADD COLUMN m BIGINT", "expect": "ok" },
+        { "session": "b", "probe": "locks", "args": ["t"], "expect": { "value": ["AccessExclusiveLock"] } },
+        { "session": "a", "rollback": true, "expect": "ok" },
+        { "session": "b", "probe": "locks", "args": ["t"], "expect": { "value": [] } }
+      ]
+    }
+  ]
+}
