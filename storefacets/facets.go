@@ -58,6 +58,9 @@ type Shape struct {
 	Line     string `json:"line"`
 	Rule     string `json:"rule"`
 	Message  string `json:"message"`
+	// LineBase is the number the linter gives the first line (default 1);
+	// findings are read with lines counted from 1.
+	LineBase *int `json:"lineBase,omitempty"`
 }
 
 type LinterRule struct {
@@ -192,7 +195,14 @@ func (l Linter) ReadReport(report []byte) ([]Finding, error) {
 		if !ok || !isNum || err != nil || line < 0 {
 			return nil, fmt.Errorf("%s finding has no line at %s", l.Tool, l.Report.Line)
 		}
-		f.Line = int(line)
+		base := 1
+		if l.Report.LineBase != nil {
+			base = *l.Report.LineBase
+		}
+		f.Line = int(line) + 1 - base
+		if f.Line < 0 {
+			f.Line = 0
+		}
 		for _, field := range []struct {
 			what, path string
 			dst        *string

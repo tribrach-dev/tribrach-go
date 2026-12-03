@@ -50,6 +50,7 @@
      "report":
      {"rule": "check",
       "message": "text",
+      "lineBase": 1,
       "line": "location.line",
       "findings": "results",
       "file": "path"}},
@@ -60,6 +61,7 @@
      "report":
      {"rule": "rule_id",
       "message": "msg",
+      "lineBase": 0,
       "line": "line",
       "findings": "",
       "file": "file"}}],
@@ -477,10 +479,10 @@
        "title": "rewrites table",
        "source": "flatlint 2.1, rule FL01",
        "remedies": [],
-       "location": {"statement": {"line": 4, "file": "a.sql"}},
+       "location": {"statement": {"line": 5, "file": "a.sql"}},
        "level": "refuted",
        "kind": "statement",
-       "id": "a.sql:4:FL01",
+       "id": "a.sql:5:FL01",
        "assumptions": []}],
      "about": "flatlint 2.1"},
     "report":
@@ -488,7 +490,7 @@
      "sections":
      [{"name": "rewrite",
        "claims":
-       [{"trace": ["line 4: FL01: rewrites table"],
+       [{"trace": ["line 5: FL01: rewrites table"],
          "subject": "a.sql",
          "statement": "no statement rewrites a whole table",
          "source": "flatlint report",
@@ -499,7 +501,7 @@
     "findings":
     [{"rule": "FL01",
       "message": "rewrites table",
-      "line": 4,
+      "line": 5,
       "file": "a.sql"}]},
    "about": "a report that is the array itself"},
   {"version": "1.4.0",
@@ -558,6 +560,7 @@
     "report":
     {"rule": "check",
      "message": "text",
+     "lineBase": 1,
      "line": "location.line",
      "findings": "results",
      "file": "path"}},
@@ -568,6 +571,7 @@
     "report":
     {"rule": "rule_id",
      "message": "msg",
+     "lineBase": 0,
      "line": "line",
      "findings": "",
      "file": "file"}}],
@@ -631,4 +635,4 @@
    "major": 3,
    "expect": []}],
  "about":
- "Store facets (tribrach.store-facets.v1): what the catalog says about a statement and how a linter's report becomes evidence. A rule matches a statement for its store when the server major is in [since, before), its keywords appear in order and none of excluding appears, comparing upper case with runs of whitespace as one space; classify lists every matching rule in order with its values. Reading a report: findings is the dotted path to the array (empty: the report itself), file, line, rule and message dotted paths inside each finding; a missing or mistyped field is an error. Claims: one section per facet the linter's rules name, in the facets file's order; in each, one claim per file (the files given, then any a finding names, without repeats), subject the file, statement the facet's, source '<tool> report', scope '<tool> <version>'; refuted with trace 'line <n>: <rule>: <message>' (plus ' (safer: <safer>)' when the facet has one) for each finding in that file whose rule names the facet, else tested. Findings whose rule the mapping doesn't name are returned as unmapped. statementFindings is a tribrach.findings.v1 file with one statement finding per mapped linter finding, in report order: id '<file>:<line>:<rule>', title the message, location the file and line, level refuted, without unknown, source '<tool> <version>, rule <rule>', why '<tool> reports <rule>, so the statement breaks: ' and '<facet> (<statement>)' for each facet the rule names (in the facets file's order) joined by '; ', a remedy 'safer.<facet>' (about the safer way, level assumed, source 'facets file') for each such facet that has one, no assumptions, verdict needs-decision. Written by tools/StoreFacetsCases.lean."}
+ "Store facets (tribrach.store-facets.v1): what the catalog says about a statement and how a linter's report becomes evidence. A rule matches a statement for its store when the server major is in [since, before), its keywords appear in order and none of excluding appears, comparing upper case with runs of whitespace as one space; classify lists every matching rule in order with its values. Reading a report: findings is the dotted path to the array (empty: the report itself), file, line, rule and message dotted paths inside each finding; lines are read counted from 1, so a linter whose lineBase is 0 has 1 added (lineBase defaults to 1); a missing or mistyped field is an error. Claims: one section per facet the linter's rules name, in the facets file's order; in each, one claim per file (the files given, then any a finding names, without repeats), subject the file, statement the facet's, source '<tool> report', scope '<tool> <version>'; refuted with trace 'line <n>: <rule>: <message>' (plus ' (safer: <safer>)' when the facet has one) for each finding in that file whose rule names the facet, else tested. Findings whose rule the mapping doesn't name are returned as unmapped. statementFindings is a tribrach.findings.v1 file with one statement finding per mapped linter finding, in report order: id '<file>:<line>:<rule>', title the message, location the file and line, level refuted, without unknown, source '<tool> <version>, rule <rule>', why '<tool> reports <rule>, so the statement breaks: ' and '<facet> (<statement>)' for each facet the rule names (in the facets file's order) joined by '; ', a remedy 'safer.<facet>' (about the safer way, level assumed, source 'facets file') for each such facet that has one, no assumptions, verdict needs-decision. Written by tools/StoreFacetsCases.lean."}
