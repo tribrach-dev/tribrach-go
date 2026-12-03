@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/tribrach-dev/tribrach-go/findings"
 	"github.com/tribrach-dev/tribrach-go/storeplan"
 )
 
@@ -370,6 +371,43 @@ func (f Facets) Issues() []string {
 			rs = append(rs, r.Rule)
 		}
 		dup(l.Tool+" rule", rs)
+	}
+	return out
+}
+
+// StatementFindings turns the findings whose rule the mapping knows into
+// statement findings (tribrach.findings.v1), as
+// Tribrach.StoreFacets.Linter.findings does: each breaks the facets its rule
+// names, so it is refuted and needs a decision; a facet's safer way is an
+// assumed remedy.
+func (f Facets) StatementFindings(l Linter, version string, fds []Finding) findings.File {
+	out := findings.File{Format: findings.Format, About: l.Tool + " " + version, Findings: []findings.Finding{}}
+	for _, h := range fds {
+		ids := l.facetsOf(h.Rule)
+		if len(ids) == 0 {
+			continue
+		}
+		var parts []string
+		remedies := []findings.Remedy{}
+		for _, fc := range f.Facets {
+			if !contains(ids, fc.ID) {
+				continue
+			}
+			parts = append(parts, fmt.Sprintf("%s (%s)", fc.ID, fc.Statement))
+			if fc.Safer != "" {
+				remedies = append(remedies, findings.Remedy{ID: "safer." + fc.ID, About: fc.Safer, Level: "assumed", Source: "facets file"})
+			}
+		}
+		loc, _ := json.Marshal(map[string]any{"statement": map[string]any{"file": h.File, "line": h.Line}})
+		fd := findings.Finding{
+			ID: fmt.Sprintf("%s:%d:%s", h.File, h.Line, h.Rule), Title: h.Message, Kind: "statement",
+			Location: loc, Level: "refuted", Without: "unknown",
+			Source:   fmt.Sprintf("%s %s, rule %s", l.Tool, version, h.Rule),
+			Why:      fmt.Sprintf("%s reports %s, so the statement breaks: %s", l.Tool, h.Rule, strings.Join(parts, "; ")),
+			Remedies: remedies, Assumptions: []findings.Assumption{},
+		}
+		fd.Verdict = findings.Verdict(fd, nil)
+		out.Findings = append(out.Findings, fd)
 	}
 	return out
 }

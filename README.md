@@ -155,5 +155,27 @@ the linter's message and the safer form, when it flagged that file for that
 facet, and tested otherwise. `-strict` exits 1 on a refuted claim. The
 `storefacets` package does the reading with no tool-specific code and passes
 core's `store-facets.json` cases; its output matches tribrach-data's
-`examples/linter-postgres` exactly.
+`examples/linter-postgres` exactly. `-findings findings.json` also writes
+the flagged statements as findings (`tribrach.findings.v1`), one per
+mapped finding, each needing a decision, with the facet's safer form as a
+remedy.
+
+## Findings and counts
+
+The `findings` package reads findings (`tribrach.findings.v1`) and a
+database's counts (`tribrach.finding-counts.v1`) and gives each finding's
+verdict by core's rule (`safe`, `blocked`, `needs-decision`, `unknown`); it
+passes core's `findings.json` cases. `tribrach-count` runs each finding's
+read-only count and sample queries in one read-only transaction and writes
+that database's counts:
+
+```sh
+cd store/postgres
+go run ./cmd/tribrach-count -url "$DATABASE_URL" -database staging \
+  -findings parking.findings.json -out staging.counts.json
+```
+
+It prints each finding's verdict on that database and exits 1 when one is
+blocked, 2 when it can't count (`TRG0801`). Findings with queries for
+PostgreSQL come from tribrach-data.
 

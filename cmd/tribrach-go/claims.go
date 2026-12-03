@@ -26,6 +26,7 @@ func claimsMain(args []string) int {
 	out := fs.String("o", "", "write the evidence report here (default: stdout)")
 	title := fs.String("title", "", "the report's title (default: <tool> <version>)")
 	strict := fs.Bool("strict", false, "exit 1 when a claim is refuted")
+	findingsOut := fs.String("findings", "", "also write statement findings (tribrach.findings.v1) here")
 	fs.Parse(args)
 	if *facetsPath == "" || *tool == "" || *version == "" || *reportPath == "" {
 		fs.Usage()
@@ -61,6 +62,12 @@ func claimsMain(args []string) int {
 		os.Stdout.Write(b)
 	} else if err := os.WriteFile(*out, b, 0o644); err != nil {
 		return diag(err)
+	}
+	if *findingsOut != "" {
+		fb, _ := json.MarshalIndent(f.StatementFindings(l, *version, findings), "", "  ")
+		if err := os.WriteFile(*findingsOut, append(fb, '\n'), 0o644); err != nil {
+			return diag(err)
+		}
 	}
 	refuted := 0
 	for _, s := range rep.Sections {
