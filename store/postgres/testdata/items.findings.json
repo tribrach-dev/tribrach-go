@@ -1,0 +1,22 @@
+{
+  "format": "tribrach.findings.v1",
+  "about": "A neutral finding: total = a + b * 2 must be non-null and within 0 to 100.",
+  "findings": [
+    {
+      "id": "items.total", "title": "Some items get no acceptable total", "kind": "rows",
+      "location": {"column": {"table": "tribrach_count_items", "column": "total"}},
+      "level": "refuted", "without": "unknown", "source": "Fill.search", "why": "b can be null, and a + b * 2 can pass 100.",
+      "queries": {
+        "count": "SELECT count(*) AS rows, count(*) FILTER (WHERE (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE)) AS failing FROM \"tribrach_count_items\"",
+        "sample": "SELECT \"id\", \"a\", \"b\" FROM \"tribrach_count_items\" WHERE (\"a\" + (\"b\" * 2)) IS NULL OR NOT COALESCE((\"a\" + (\"b\" * 2)) >= 0 AND (\"a\" + (\"b\" * 2)) <= 100, TRUE) ORDER BY \"id\" COLLATE \"C\" LIMIT 10"
+      },
+      "remedies": [], "assumptions": [], "verdict": "unknown"
+    },
+    {
+      "id": "lock", "title": "Index without CONCURRENTLY", "kind": "statement",
+      "location": {"statement": {"file": "m.sql", "line": 1}},
+      "level": "refuted", "without": "unknown", "source": "a linter", "why": "Blocks writes.",
+      "remedies": [], "assumptions": [], "verdict": "needs-decision"
+    }
+  ]
+}

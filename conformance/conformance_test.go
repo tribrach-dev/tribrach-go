@@ -8,6 +8,7 @@ import (
 
 	"github.com/tribrach-dev/tribrach-go/annotation"
 	"github.com/tribrach-dev/tribrach-go/drift"
+	"github.com/tribrach-dev/tribrach-go/findings"
 	"github.com/tribrach-dev/tribrach-go/manifest"
 	"github.com/tribrach-dev/tribrach-go/replay"
 	"github.com/tribrach-dev/tribrach-go/storefacets"
@@ -194,6 +195,47 @@ func TestStoreDialectFill(t *testing.T) {
 	}
 }
 
+func TestFindings(t *testing.T) {
+	var file struct {
+		Verdicts []struct {
+			Kind        string   `json:"kind"`
+			Level       string   `json:"level"`
+			Without     string   `json:"without"`
+			Assumptions []string `json:"assumptions"`
+			Count       *struct {
+				Rows    int64 `json:"rows"`
+				Failing int64 `json:"failing"`
+			} `json:"count"`
+			Verdict string `json:"verdict"`
+		} `json:"verdicts"`
+		Findings findings.File     `json:"findings"`
+		Counts   findings.Counts   `json:"counts"`
+		Expect   map[string]string `json:"expect"`
+	}
+	load(t, "findings.json", &file)
+	for i, c := range file.Verdicts {
+		f := findings.Finding{Kind: c.Kind, Level: c.Level, Without: c.Without}
+		for _, st := range c.Assumptions {
+			f.Assumptions = append(f.Assumptions, findings.Assumption{State: st})
+		}
+		var cnt *findings.Count
+		if c.Count != nil {
+			cnt = &findings.Count{Rows: c.Count.Rows, Failing: c.Count.Failing}
+		}
+		if got := findings.Verdict(f, cnt); got != c.Verdict {
+			t.Errorf("verdict case %d (%+v): got %s, want %s", i, c, got, c.Verdict)
+		}
+	}
+	for _, f := range file.Findings.Findings {
+		if got := findings.Verdict(f, nil); got != f.Verdict {
+			t.Errorf("%s with no count: got %s, want %s", f.ID, got, f.Verdict)
+		}
+		if got := findings.Verdict(f, file.Counts.Lookup(f.ID)); got != file.Expect[f.ID] {
+			t.Errorf("%s on %s: got %s, want %s", f.ID, file.Counts.Database, got, file.Expect[f.ID])
+		}
+	}
+}
+
 func TestStoreFacets(t *testing.T) {
 	var file struct {
 		Facets storefacets.Facets `json:"facets"`
@@ -241,7 +283,8 @@ func TestStoreFacets(t *testing.T) {
 			got = map[string]any{"error": err.Error()}
 		} else {
 			rep, unmapped := file.Facets.Claims(l, c.Version, c.Tool+" "+c.Version, c.Files, fds)
-			got = toJSONMap(t, map[string]any{"findings": fds, "report": rep, "unmapped": unmapped})
+			got = toJSONMap(t, map[string]any{"findings": fds, "report": rep, "unmapped": unmapped,
+				"statementFindings": file.Facets.StatementFindings(l, c.Version, fds)})
 		}
 		var want any
 		_ = json.Unmarshal(c.Expect, &want)
