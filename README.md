@@ -104,6 +104,23 @@ step, the operation, and the model's and the code's states. `replay.Check`
 returns the results instead, for checks such as "the vectors catch this
 bug" (see `examples/counter`).
 
+**The model as a live oracle.** Committed vectors are a fixed sample, so
+`examples/counter` also replays:
+
+- every input: `testdata/counter.all.vectors.json` is core's exhaustive
+  set (one case per valid state and operation, proved in core to cover
+  every state that keeps the rule), so passing it means `Step` agrees with
+  the model on its whole domain;
+- fresh inputs on every CI run: the `live-oracle` job builds core's
+  executable model at `testdata/CORE_REV`, has it generate 500 cases from
+  the run id (`lake exe oracle --seed N`, printed in the log), and runs
+  `TestLiveOracle` on them (`TRIBRACH_ORACLE_VECTORS`). It also checks the
+  committed exhaustive vectors are still core's (TRG0901).
+
+That is where the guarantee stops: proved on the model, checked on the
+code, on every input where the domain is small and on fresh random inputs
+elsewhere.
+
 ## Conformance
 
 `conformance/` runs the core conformance cases. They are a copy of
