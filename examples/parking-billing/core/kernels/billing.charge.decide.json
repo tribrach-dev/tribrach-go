@@ -1,0 +1,4232 @@
+{
+  "format": "tribrach.kernel.v1",
+  "id": "billing.charge.decide",
+  "lean": "Billing.Kernel.decide",
+  "theorem": "Billing.Kernel.body_is_decide",
+  "shell": {
+    "checkedBy": "Billing.Kernel.lockedRenewal",
+    "steps": [
+      { "step": "lock", "detail": "the renewal id (request.renewalId)" },
+      {
+        "step": "read",
+        "detail": "the earlier request with that renewal id and its answer (earlier)"
+      },
+      { "step": "decide", "detail": "the kernel, on the bank, earlier and the request" },
+      {
+        "step": "write",
+        "detail": "the request and its answer, when there was no earlier request"
+      },
+      { "step": "unlock", "detail": "the renewal id" }
+    ]
+  },
+  "decls": [
+    { "enum": "Mandate", "cases": ["active", "withdrawn", "cancelled"] },
+    {
+      "record": "ChargeRequest",
+      "fields": [
+        { "name": "agreementId", "type": "str" },
+        { "name": "renewalId", "type": "str" },
+        { "name": "amount", "type": "int" },
+        { "name": "currency", "type": "str" },
+        { "name": "mandateId", "type": "str" }
+      ]
+    },
+    {
+      "union": "ChargeResponse",
+      "cases": [
+        {
+          "tag": "charged",
+          "fields": [{ "name": "chargeId", "type": "str" }, { "name": "amount", "type": "int" }]
+        },
+        { "tag": "declined", "fields": [{ "name": "reason", "type": "str" }] },
+        { "tag": "refused", "fields": [{ "name": "reason", "type": "str" }] }
+      ]
+    },
+    {
+      "record": "Bank",
+      "fields": [
+        { "name": "mandate", "type": { "named": "Mandate" } },
+        { "name": "approves", "type": "bool" },
+        { "name": "nextId", "type": "str" }
+      ]
+    },
+    {
+      "record": "Earlier",
+      "fields": [
+        { "name": "request", "type": { "named": "ChargeRequest" } },
+        { "name": "response", "type": { "named": "ChargeResponse" } }
+      ]
+    }
+  ],
+  "params": [
+    { "name": "bank", "type": { "named": "Bank" } },
+    { "name": "earlier", "type": { "opt": { "named": "Earlier" } } },
+    { "name": "request", "type": { "named": "ChargeRequest" } }
+  ],
+  "result": { "named": "ChargeResponse" },
+  "body": {
+    "if": { "is": { "var": "earlier" }, "tag": "some" },
+    "then": {
+      "if": {
+        "and": [
+          {
+            "eq": [
+              {
+                "get": { "get": { "val": { "var": "earlier" } }, "field": "request" },
+                "field": "agreementId"
+              },
+              { "get": { "var": "request" }, "field": "agreementId" }
+            ]
+          },
+          {
+            "and": [
+              {
+                "eq": [
+                  {
+                    "get": { "get": { "val": { "var": "earlier" } }, "field": "request" },
+                    "field": "renewalId"
+                  },
+                  { "get": { "var": "request" }, "field": "renewalId" }
+                ]
+              },
+              {
+                "and": [
+                  {
+                    "eq": [
+                      {
+                        "get": { "get": { "val": { "var": "earlier" } }, "field": "request" },
+                        "field": "amount"
+                      },
+                      { "get": { "var": "request" }, "field": "amount" }
+                    ]
+                  },
+                  {
+                    "and": [
+                      {
+                        "eq": [
+                          {
+                            "get": { "get": { "val": { "var": "earlier" } }, "field": "request" },
+                            "field": "currency"
+                          },
+                          { "get": { "var": "request" }, "field": "currency" }
+                        ]
+                      },
+                      {
+                        "eq": [
+                          {
+                            "get": { "get": { "val": { "var": "earlier" } }, "field": "request" },
+                            "field": "mandateId"
+                          },
+                          { "get": { "var": "request" }, "field": "mandateId" }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": { "get": { "val": { "var": "earlier" } }, "field": "response" },
+      "else": {
+        "mk": "ChargeResponse",
+        "tag": "refused",
+        "fields": [["reason", { "str": "renewal id already used" }]]
+      }
+    },
+    "else": {
+      "if": { "is": { "get": { "var": "bank" }, "field": "mandate" }, "tag": "withdrawn" },
+      "then": {
+        "mk": "ChargeResponse",
+        "tag": "refused",
+        "fields": [["reason", { "str": "no consent" }]]
+      },
+      "else": {
+        "if": { "is": { "get": { "var": "bank" }, "field": "mandate" }, "tag": "cancelled" },
+        "then": {
+          "mk": "ChargeResponse",
+          "tag": "refused",
+          "fields": [["reason", { "str": "agreement cancelled" }]]
+        },
+        "else": {
+          "if": { "get": { "var": "bank" }, "field": "approves" },
+          "then": {
+            "mk": "ChargeResponse",
+            "tag": "charged",
+            "fields": [
+              ["chargeId", { "get": { "var": "bank" }, "field": "nextId" }],
+              ["amount", { "get": { "var": "request" }, "field": "amount" }]
+            ]
+          },
+          "else": {
+            "mk": "ChargeResponse",
+            "tag": "declined",
+            "fields": [["reason", { "str": "card declined" }]]
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        ["earlier", { "none": null }],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-502" }], ["amount", { "int": 4500 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "refused",
+                    "fields": [["reason", { "str": "renewal id already used" }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1002" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2027-01" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 9000 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 9000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "USD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-78" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        ["earlier", { "none": null }],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "refused",
+                    "fields": [["reason", { "str": "renewal id already used" }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1002" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2027-01" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 9000 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 9000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "USD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "active", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-78" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        ["earlier", { "none": null }],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "refused",
+                    "fields": [["reason", { "str": "renewal id already used" }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1002" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2027-01" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 9000 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 9000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "USD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-78" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        ["earlier", { "none": null }],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "refused",
+                    "fields": [["reason", { "str": "renewal id already used" }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1002" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2027-01" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 9000 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 9000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "USD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "withdrawn", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-78" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        ["earlier", { "none": null }],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "refused",
+                    "fields": [["reason", { "str": "renewal id already used" }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1002" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2027-01" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 9000 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 9000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "USD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": true }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-78" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        ["earlier", { "none": null }],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": {
+        "tag": "charged",
+        "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 100000 }]]
+      }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "declined", "fields": [["reason", { "str": "card declined" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "no consent" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "agreement cancelled" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "refused",
+                    "fields": [["reason", { "str": "renewal id already used" }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1002" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2027-01" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 9000 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 9000 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "USD" }],
+                      ["mandateId", { "str": "mdt-77" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    },
+    {
+      "inputs": [
+        [
+          "bank",
+          {
+            "tag": "",
+            "fields": [
+              ["mandate", { "tag": "cancelled", "fields": [] }],
+              ["approves", { "bool": false }],
+              ["nextId", { "str": "ch-502" }]
+            ]
+          }
+        ],
+        [
+          "earlier",
+          {
+            "some": {
+              "tag": "",
+              "fields": [
+                [
+                  "request",
+                  {
+                    "tag": "",
+                    "fields": [
+                      ["agreementId", { "str": "agr-1001" }],
+                      ["renewalId", { "str": "agr-1001-2026-12" }],
+                      ["amount", { "int": 4500 }],
+                      ["currency", { "str": "CAD" }],
+                      ["mandateId", { "str": "mdt-78" }]
+                    ]
+                  }
+                ],
+                [
+                  "response",
+                  {
+                    "tag": "charged",
+                    "fields": [["chargeId", { "str": "ch-501" }], ["amount", { "int": 4500 }]]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        [
+          "request",
+          {
+            "tag": "",
+            "fields": [
+              ["agreementId", { "str": "agr-1001" }],
+              ["renewalId", { "str": "agr-1001-2026-12" }],
+              ["amount", { "int": 4500 }],
+              ["currency", { "str": "CAD" }],
+              ["mandateId", { "str": "mdt-77" }]
+            ]
+          }
+        ]
+      ],
+      "output": { "tag": "refused", "fields": [["reason", { "str": "renewal id already used" }]] }
+    }
+  ]
+}

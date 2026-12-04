@@ -6,6 +6,7 @@
 //	//tribrach:link <LeanName>
 //	//tribrach:pure
 //	//tribrach:stamp <16 lowercase hex digits>
+//	//tribrach:step <lock|read|write|unlock>
 //
 // A directive has no space after the //, like //go: directives; with a space
 // it is an ordinary comment.
@@ -23,6 +24,7 @@ const (
 	Link  Kind = "link"
 	Pure  Kind = "pure"
 	Stamp Kind = "stamp"
+	Step  Kind = "step"
 )
 
 // Problem names why a directive couldn't be read. The values are the
@@ -33,6 +35,7 @@ const (
 	MissingArgument  Problem = "missing-argument"
 	ExtraArgument    Problem = "extra-argument"
 	BadStamp         Problem = "bad-stamp"
+	BadStep          Problem = "bad-step"
 	UnknownDirective Problem = "unknown-directive"
 )
 
@@ -41,6 +44,7 @@ type Directive struct {
 	Kind    Kind
 	Lean    string // for Link
 	Stamp   string // for Stamp
+	Step    string // for Step: lock, read, write or unlock
 	Problem Problem
 }
 
@@ -95,7 +99,7 @@ func Parse(line string) (d Directive, ok bool) {
 	}
 	words := splitArgs(rest)
 	name, args := words[0], words[1:]
-	arity := map[string]int{"link": 1, "pure": 0, "stamp": 1}
+	arity := map[string]int{"link": 1, "pure": 0, "stamp": 1, "step": 1}
 	n, known := arity[name]
 	switch {
 	case !known:
@@ -113,6 +117,12 @@ func Parse(line string) (d Directive, ok bool) {
 			return Directive{Problem: BadStamp}, true
 		}
 		return Directive{Kind: Stamp, Stamp: args[0]}, true
+	case Step:
+		switch args[0] {
+		case "lock", "read", "write", "unlock":
+			return Directive{Kind: Step, Step: args[0]}, true
+		}
+		return Directive{Problem: BadStep}, true
 	default:
 		return Directive{Kind: Pure}, true
 	}

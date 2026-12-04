@@ -1,8 +1,10 @@
 // Command tribrach-go records Lean stamps next to linked Go functions and
-// generates Go DTOs from core's JSON Schemas.
+// generates Go DTOs from core's JSON Schemas and Go code from core's
+// kernels.
 //
 //	tribrach-go stamp [-manifest path] [-n] [packages]
 //	tribrach-go gen -pkg name -o file.go [-n] Name=schema.json ...
+//	tribrach-go kernel -pkg name -o file.go [-n] kernel.json
 //	tribrach-go claims -facets facets.json -tool name -version v -report report.json [-o out] [-strict] files...
 //
 // stamp writes or updates the //tribrach:stamp line under each
@@ -30,12 +32,16 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "gen" {
 		os.Exit(genMain(os.Args[2:]))
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "kernel" {
+		os.Exit(kernelMain(os.Args[2:]))
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "claims" {
 		os.Exit(claimsMain(os.Args[2:]))
 	}
 	if len(os.Args) < 2 || os.Args[1] != "stamp" {
 		fmt.Fprintln(os.Stderr, "usage: tribrach-go stamp [-manifest path] [-n] [packages]")
 		fmt.Fprintln(os.Stderr, "       tribrach-go gen -pkg name -o file.go [-n] Name=schema.json ...")
+		fmt.Fprintln(os.Stderr, "       tribrach-go kernel -pkg name -o file.go [-n] kernel.json")
 		fmt.Fprintln(os.Stderr, "       tribrach-go claims -facets facets.json -tool name -version v -report report.json [-o out] [-strict] files...")
 		os.Exit(2)
 	}

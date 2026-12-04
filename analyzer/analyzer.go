@@ -29,9 +29,10 @@ import (
 
 // Analyzer is the tribrach analyzer.
 var Analyzer = &analysis.Analyzer{
-	Name: "tribrach",
-	Doc:  "check //tribrach: links, purity and drift against the Lean manifest",
-	Run:  run,
+	Name:      "tribrach",
+	Doc:       "check //tribrach: links, purity and drift against the Lean manifest, and shells around printed kernels",
+	Run:       run,
+	FactTypes: []analysis.Fact{new(StepFact)},
 }
 
 var (
@@ -87,7 +88,8 @@ type Linked struct {
 	Symbol string
 	Lean   string // empty for //tribrach:pure without a link
 	Stamp  string
-	Pure   bool // explicitly //tribrach:pure, or linked (linked implies pure)
+	Pure   bool   // explicitly //tribrach:pure, or linked (linked implies pure)
+	Step   string // lock, read, write or unlock, for //tribrach:step
 	Pos    token.Pos
 }
 
@@ -142,7 +144,7 @@ func Collect(pkgPath string, f *ast.File, report func(pos token.Pos, code, msg s
 				continue
 			}
 			if d.Problem != "" {
-				report(c.Pos(), "TRG0101", fmt.Sprintf("can't read %q: %s; the forms are //tribrach:link <LeanName>, //tribrach:pure and //tribrach:stamp <16 hex digits>", c.Text, d.Problem))
+				report(c.Pos(), "TRG0101", fmt.Sprintf("can't read %q: %s; the forms are //tribrach:link <LeanName>, //tribrach:pure, //tribrach:stamp <16 hex digits> and //tribrach:step <lock|read|write|unlock>", c.Text, d.Problem))
 				continue
 			}
 			if fd == nil {
@@ -159,6 +161,11 @@ func Collect(pkgPath string, f *ast.File, report func(pos token.Pos, code, msg s
 				l.Lean, l.Pos, l.Pure = d.Lean, c.Pos(), true
 			case annotation.Stamp:
 				l.Stamp = d.Stamp
+				if l.Pos == token.NoPos {
+					l.Pos = c.Pos()
+				}
+			case annotation.Step:
+				l.Step = d.Step
 				if l.Pos == token.NoPos {
 					l.Pos = c.Pos()
 				}
@@ -203,6 +210,7 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 	}
 	checkDrift(pass, linked, report)
+	checkShells(pass, linked, report)
 	return nil, nil
 }
 
