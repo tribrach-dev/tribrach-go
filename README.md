@@ -19,6 +19,8 @@ func Step(max uint, op Op, n uint) uint { … }
 - `//tribrach:link <LeanName>` links the function to a Lean definition. A
   linked function must be pure.
 - `//tribrach:pure` marks a helper that linked code may call.
+- `//tribrach:step lock|read|write|unlock` marks a function as one step of
+  a kernel's shell (see Print kernels).
 - `//tribrach:stamp` records the Lean stamp the function was last checked
   against. `tribrach-go stamp` writes it; don't edit it by hand.
 
@@ -89,6 +91,37 @@ never a guess.
 
 `examples/parking-services` checks the generated decoders against verdicts
 from Lean and replays exchanges recorded from the Lean model.
+
+## Print kernels: `tribrach-go kernel`
+
+```sh
+tribrach-go kernel -pkg billing -o decide.gen.go billing.charge.decide.json
+```
+
+A kernel (`tribrach.kernel.v1`) is a pure decision core proved equal to a
+Lean definition. `tribrach-go kernel` prints it as Go: a type per
+declaration (records as structs, enums as string constants, unions as
+sealed interfaces), the decision as one function, and `<Func>Val`, which
+`kernel.Run` uses to replay the kernel's cases against the printed code.
+`-n` checks the file is up to date. The `kernel` package also has core's
+reference `Eval` and `TypeErrors`, and passes core's `kernels.json`.
+
+When the kernel exports a shell order, the printed file says it
+(`<Func>Shell`), and `tribrach-vet` checks every function that calls the
+kernel: the host functions marked `//tribrach:step lock|read|write|unlock`
+(or calling what the lock step returned, as unlock) come in that order
+around the call. The check is on the order of first calls in the source.
+
+| Code | Meaning |
+| --- | --- |
+| TRG1001 | A kernel can't be read or printed (core's type errors) |
+| TRG1002 | A printed file is out of date with its kernel |
+| TRG1003 | Printed code gives another answer than a kernel case |
+| TRG1101 | A shell calls a step before the one the kernel's order puts first |
+| TRG1102 | A shell calls the kernel without one of its steps |
+
+`examples/parking-billing` prints core's `billing.charge` decision and
+checks its bank's shell.
 
 ## Replay
 

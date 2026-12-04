@@ -69,3 +69,7 @@ func (r *T[K]) M() {}
 		t.Errorf("twice: %v", syms)
 	}
 }
+
+func TestShells(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "example.com/ledgerstore", "example.com/shells")
+}

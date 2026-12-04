@@ -36,6 +36,12 @@ jobs:
           go test ./...
           go generate ./...
           git diff --exit-code -- . || { echo "TRG0401 contracts.gen.go is out of date; fix: go generate ./... in examples/parking-services"; exit 1; }
+      - name: Parking billing (printed kernel, case replay, shell order, concurrent retries)
+        working-directory: examples/parking-billing
+        run: |
+          go vet -vettool="$RUNNER_TEMP/tribrach-vet" ./...
+          go test -race ./...
+          go tool tribrach-go kernel -n -pkg billing -o billing/decide.gen.go core/kernels/billing.charge.decide.json
 
   store-postgres:
     runs-on: ubuntu-latest
@@ -123,6 +129,16 @@ jobs:
           path: core-parking
       - name: The parking example's exports match core
         run: diff -r core-parking/examples/dto-parking/exported examples/parking-services/core --exclude=CORE_REV
+      - name: Read the billing example's core commit
+        id: billing
+        run: echo "rev=$(cat examples/parking-billing/core/CORE_REV)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: tribrach-dev/tribrach
+          ref: ${{ steps.billing.outputs.rev }}
+          path: core-billing
+      - name: The billing example's kernel matches core
+        run: diff -r core-billing/examples/parking-subscriptions/exported/kernels examples/parking-billing/core/kernels
 
   dco:
     if: github.event_name == 'pull_request'

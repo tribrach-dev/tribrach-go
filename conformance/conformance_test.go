@@ -60,6 +60,8 @@ func TestAnnotations(t *testing.T) {
 			got = map[string]any{"directive": "link", "lean": d.Lean}
 		case d.Kind == annotation.Stamp:
 			got = map[string]any{"directive": "stamp", "stamp": d.Stamp}
+		case d.Kind == annotation.Step:
+			got = map[string]any{"directive": "step", "step": d.Step}
 		default:
 			got = map[string]any{"directive": "pure"}
 		}
