@@ -73,3 +73,7 @@ func (r *T[K]) M() {}
 func TestShells(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "example.com/ledgerstore", "example.com/shells")
 }
+
+func TestGuards(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "example.com/access", "example.com/registry", "example.com/doors", "example.com/nopred")
+}

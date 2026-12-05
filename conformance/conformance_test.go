@@ -9,6 +9,7 @@ import (
 	"github.com/tribrach-dev/tribrach-go/annotation"
 	"github.com/tribrach-dev/tribrach-go/drift"
 	"github.com/tribrach-dev/tribrach-go/findings"
+	"github.com/tribrach-dev/tribrach-go/guard"
 	"github.com/tribrach-dev/tribrach-go/manifest"
 	"github.com/tribrach-dev/tribrach-go/replay"
 	"github.com/tribrach-dev/tribrach-go/storefacets"
@@ -56,8 +57,8 @@ func TestAnnotations(t *testing.T) {
 			got = nil
 		case d.Problem != "":
 			got = map[string]any{"error": string(d.Problem)}
-		case d.Kind == annotation.Link:
-			got = map[string]any{"directive": "link", "lean": d.Lean}
+		case d.Kind == annotation.Link || d.Kind == annotation.Guard || d.Kind == annotation.Exempt:
+			got = map[string]any{"directive": string(d.Kind), "lean": d.Lean}
 		case d.Kind == annotation.Stamp:
 			got = map[string]any{"directive": "stamp", "stamp": d.Stamp}
 		case d.Kind == annotation.Step:
@@ -292,6 +293,29 @@ func TestStoreFacets(t *testing.T) {
 		_ = json.Unmarshal(c.Expect, &want)
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("import %s:\n got  %v\n want %v", c.ID, got, want)
+		}
+	}
+}
+
+func TestGuards(t *testing.T) {
+	var file struct {
+		Cases []struct {
+			ID        string          `json:"id"`
+			Functions []guard.Func    `json:"functions"`
+			Expect    []guard.Finding `json:"expect"`
+		} `json:"cases"`
+	}
+	load(t, "guards.json", &file)
+	if len(file.Cases) == 0 {
+		t.Fatal("no guard cases")
+	}
+	for _, c := range file.Cases {
+		got := guard.Check(c.Functions)
+		if got == nil {
+			got = []guard.Finding{}
+		}
+		if !reflect.DeepEqual(got, c.Expect) {
+			t.Errorf("%s: got %+v, want %+v", c.ID, got, c.Expect)
 		}
 	}
 }

@@ -1,0 +1,4 @@
+{ "format": "tribrach.manifest.v1", "package": "nopred",
+  "links": [
+    { "lean": "Secrets.masked", "owner": "tribrach.swift", "symbol": "Secrets.masked()", "stamp": "0123456789abcdef" }
+  ] }

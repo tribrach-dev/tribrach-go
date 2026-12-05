@@ -1,0 +1,4 @@
+{ "format": "tribrach.manifest.v1", "package": "access",
+  "links": [
+    { "lean": "Access.visible", "owner": "tribrach.go", "symbol": "example.com/access.Visible", "stamp": "0123456789abcdef" }
+  ] }

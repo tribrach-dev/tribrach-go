@@ -30,9 +30,9 @@ import (
 // Analyzer is the tribrach analyzer.
 var Analyzer = &analysis.Analyzer{
 	Name:      "tribrach",
-	Doc:       "check //tribrach: links, purity and drift against the Lean manifest, and shells around printed kernels",
+	Doc:       "check //tribrach: links, purity and drift against the Lean manifest, shells around printed kernels, and that every caller of a guarded source applies its rule",
 	Run:       run,
-	FactTypes: []analysis.Fact{new(StepFact)},
+	FactTypes: []analysis.Fact{new(StepFact), new(GuardFact), new(ReachFact)},
 }
 
 var (
@@ -88,8 +88,10 @@ type Linked struct {
 	Symbol string
 	Lean   string // empty for //tribrach:pure without a link
 	Stamp  string
-	Pure   bool   // explicitly //tribrach:pure, or linked (linked implies pure)
-	Step   string // lock, read, write or unlock, for //tribrach:step
+	Pure   bool     // explicitly //tribrach:pure, or linked (linked implies pure)
+	Step   string   // lock, read, write or unlock, for //tribrach:step
+	Guards []string // //tribrach:guard: rules whose data this function returns
+	Exempt []string // //tribrach:exempt: rules this caller deliberately skips
 	Pos    token.Pos
 }
 
@@ -144,7 +146,7 @@ func Collect(pkgPath string, f *ast.File, report func(pos token.Pos, code, msg s
 				continue
 			}
 			if d.Problem != "" {
-				report(c.Pos(), "TRG0101", fmt.Sprintf("can't read %q: %s; the forms are //tribrach:link <LeanName>, //tribrach:pure, //tribrach:stamp <16 hex digits> and //tribrach:step <lock|read|write|unlock>", c.Text, d.Problem))
+				report(c.Pos(), "TRG0101", fmt.Sprintf("can't read %q: %s; the forms are //tribrach:link <LeanName>, //tribrach:pure, //tribrach:stamp <16 hex digits>, //tribrach:step <lock|read|write|unlock>, //tribrach:guard <LeanName> and //tribrach:exempt <LeanName>", c.Text, d.Problem))
 				continue
 			}
 			if fd == nil {
@@ -166,6 +168,16 @@ func Collect(pkgPath string, f *ast.File, report func(pos token.Pos, code, msg s
 				}
 			case annotation.Step:
 				l.Step = d.Step
+				if l.Pos == token.NoPos {
+					l.Pos = c.Pos()
+				}
+			case annotation.Guard:
+				l.Guards = append(l.Guards, d.Lean)
+				if l.Pos == token.NoPos {
+					l.Pos = c.Pos()
+				}
+			case annotation.Exempt:
+				l.Exempt = append(l.Exempt, d.Lean)
 				if l.Pos == token.NoPos {
 					l.Pos = c.Pos()
 				}
@@ -211,6 +223,7 @@ func run(pass *analysis.Pass) (any, error) {
 	}
 	checkDrift(pass, linked, report)
 	checkShells(pass, linked, report)
+	checkGuards(pass, linked, report)
 	return nil, nil
 }
 

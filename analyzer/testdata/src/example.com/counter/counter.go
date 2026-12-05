@@ -7,7 +7,7 @@ import "sort"
 //
 //tribrach:link Counter.counterStep
 //tribrach:stamp 0123456789abcdef
-func Step(op string, n, max int) int {
+func Step(op string, n, max int) int { // want Step:"reaches Counter.counterStep"
 	if op == "reset" {
 		return 0
 	}
