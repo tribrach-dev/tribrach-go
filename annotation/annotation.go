@@ -7,6 +7,8 @@
 //	//tribrach:pure
 //	//tribrach:stamp <16 lowercase hex digits>
 //	//tribrach:step <lock|read|write|unlock>
+//	//tribrach:guard <LeanName>
+//	//tribrach:exempt <LeanName>
 //
 // A directive has no space after the //, like //go: directives; with a space
 // it is an ordinary comment.
@@ -25,6 +27,11 @@ const (
 	Pure  Kind = "pure"
 	Stamp Kind = "stamp"
 	Step  Kind = "step"
+	// Guard marks a source of data a rule governs: every caller must reach
+	// a function linked to the rule (core tests/conformance/guards.json).
+	Guard Kind = "guard"
+	// Exempt marks a caller of a guarded source that deliberately skips it.
+	Exempt Kind = "exempt"
 )
 
 // Problem names why a directive couldn't be read. The values are the
@@ -42,7 +49,7 @@ const (
 // Directive is one read directive. Exactly one of Kind and Problem is set.
 type Directive struct {
 	Kind    Kind
-	Lean    string // for Link
+	Lean    string // for Link, Guard and Exempt
 	Stamp   string // for Stamp
 	Step    string // for Step: lock, read, write or unlock
 	Problem Problem
@@ -99,7 +106,7 @@ func Parse(line string) (d Directive, ok bool) {
 	}
 	words := splitArgs(rest)
 	name, args := words[0], words[1:]
-	arity := map[string]int{"link": 1, "pure": 0, "stamp": 1, "step": 1}
+	arity := map[string]int{"link": 1, "pure": 0, "stamp": 1, "step": 1, "guard": 1, "exempt": 1}
 	n, known := arity[name]
 	switch {
 	case !known:
@@ -110,8 +117,8 @@ func Parse(line string) (d Directive, ok bool) {
 		return Directive{Problem: ExtraArgument}, true
 	}
 	switch Kind(name) {
-	case Link:
-		return Directive{Kind: Link, Lean: args[0]}, true
+	case Link, Guard, Exempt:
+		return Directive{Kind: Kind(name), Lean: args[0]}, true
 	case Stamp:
 		if !IsStamp(args[0]) {
 			return Directive{Problem: BadStamp}, true

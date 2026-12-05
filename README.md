@@ -21,6 +21,9 @@ func Step(max uint, op Op, n uint) uint { … }
 - `//tribrach:pure` marks a helper that linked code may call.
 - `//tribrach:step lock|read|write|unlock` marks a function as one step of
   a kernel's shell (see Print kernels).
+- `//tribrach:guard <LeanName>` marks a function that returns data the rule
+  governs; `//tribrach:exempt <LeanName>` marks a caller that skips it on
+  purpose (see One rule, every path).
 - `//tribrach:stamp` records the Lean stamp the function was last checked
   against. `tribrach-go stamp` writes it; don't edit it by hand.
 
@@ -122,6 +125,39 @@ around the call. The check is on the order of first calls in the source.
 
 `examples/parking-billing` prints core's `billing.charge` decision and
 checks its bank's shell.
+
+## One rule, every path
+
+A rule is often applied by one shared predicate, and a common bug is a
+second path that reads the data without it: another endpoint, a search
+route, an event stream. Mark the function that returns the governed data
+`//tribrach:guard <LeanName>`. `tribrach-vet` then checks every function
+that calls it: the caller must reach the function linked to that Lean
+definition through static calls (directly, or through a helper that reads
+state and calls it). A guarded wrapper passes the check on to its own
+callers. A caller that skips the rule on purpose is marked
+`//tribrach:exempt <LeanName>`, and `tribrach-go exemptions` lists every
+such function for review (`-fail` exits 1 if there are any).
+
+```go
+//tribrach:guard Access.visible
+func (r *Registry) Servers() []string { ... }
+
+func RestStatus(r *registry.Registry, c caller) int {
+	return len(r.Servers()) // TRG1201: reads Registry.Servers without applying Access.visible
+}
+```
+
+Only static calls count; calls through interfaces or function values
+aren't followed, and order and data flow aren't checked, so this finds a
+forgotten path, not a misused predicate. The cases are core's
+`tests/conformance/guards.json`; package `guard` passes them.
+
+| Code | Meaning |
+| --- | --- |
+| TRG1201 | A caller reads a guarded source without reaching the rule's linked function |
+| TRG1202 | A guard names a Lean definition the manifest links to no Go function |
+| TRG1203 | A function is exempt from a rule but calls no source it guards |
 
 ## Replay
 

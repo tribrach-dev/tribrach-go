@@ -6,6 +6,7 @@
 //	tribrach-go gen -pkg name -o file.go [-n] Name=schema.json ...
 //	tribrach-go kernel -pkg name -o file.go [-n] kernel.json
 //	tribrach-go claims -facets facets.json -tool name -version v -report report.json [-o out] [-strict] files...
+//	tribrach-go exemptions [-fail] [packages]
 //
 // stamp writes or updates the //tribrach:stamp line under each
 // //tribrach:link so it matches the manifest. Run it deliberately, after the
@@ -35,6 +36,9 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "kernel" {
 		os.Exit(kernelMain(os.Args[2:]))
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "exemptions" {
+		os.Exit(exemptionsMain(os.Args[2:]))
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "claims" {
 		os.Exit(claimsMain(os.Args[2:]))
 	}
@@ -43,6 +47,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "       tribrach-go gen -pkg name -o file.go [-n] Name=schema.json ...")
 		fmt.Fprintln(os.Stderr, "       tribrach-go kernel -pkg name -o file.go [-n] kernel.json")
 		fmt.Fprintln(os.Stderr, "       tribrach-go claims -facets facets.json -tool name -version v -report report.json [-o out] [-strict] files...")
+		fmt.Fprintln(os.Stderr, "       tribrach-go exemptions [-fail] [packages]")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("stamp", flag.ExitOnError)
