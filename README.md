@@ -139,6 +139,10 @@ callers. A caller that skips the rule on purpose is marked
 `//tribrach:exempt <LeanName>`, and `tribrach-go exemptions` lists every
 such function for review (`-fail` exits 1 if there are any).
 
+An exemption that excuses nothing (TRG1203) is a warning in every Tribrach
+instrument. `go vet` has no warnings, so `tribrach-vet` reports it only with
+`-unused-exemptions`; run that separately and don't fail the build on it.
+
 ```go
 //tribrach:guard Access.visible
 func (r *Registry) Servers() []string { ... }
@@ -157,7 +161,7 @@ forgotten path, not a misused predicate. The cases are core's
 | --- | --- |
 | TRG1201 | A caller reads a guarded source without reaching the rule's linked function |
 | TRG1202 | A guard names a Lean definition the manifest links to no Go function |
-| TRG1203 | A function is exempt from a rule but calls no source it guards |
+| TRG1203 | A function is exempt from a rule but calls no source it guards (warning; only with `-unused-exemptions`) |
 
 ## Replay
 
