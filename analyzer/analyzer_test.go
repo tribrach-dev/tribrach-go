@@ -75,5 +75,21 @@ func TestShells(t *testing.T) {
 }
 
 func TestGuards(t *testing.T) {
+	setFlag(t, "unused-exemptions", "true")
 	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "example.com/access", "example.com/registry", "example.com/doors", "example.com/nopred")
+}
+
+// An exemption that excuses nothing is a warning everywhere else (Rust, the
+// Spec Kit extension); vet has no warnings, so by default it isn't reported.
+func TestUnusedExemptionIsQuietByDefault(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "example.com/access", "example.com/registry", "example.com/quietdoor")
+}
+
+func setFlag(t *testing.T, name, value string) {
+	t.Helper()
+	old := analyzer.Analyzer.Flags.Lookup(name).Value.String()
+	if err := analyzer.Analyzer.Flags.Set(name, value); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { analyzer.Analyzer.Flags.Set(name, old) })
 }

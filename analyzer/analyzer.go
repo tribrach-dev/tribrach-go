@@ -36,12 +36,14 @@ var Analyzer = &analysis.Analyzer{
 }
 
 var (
-	manifestFlag string
-	allowFlag    string
+	manifestFlag     string
+	allowFlag        string
+	unusedExemptFlag bool
 )
 
 func init() {
 	Analyzer.Flags.StringVar(&manifestFlag, "manifest", "", "path to tribrach.manifest.json (default: nearest one above each package)")
+	Analyzer.Flags.BoolVar(&unusedExemptFlag, "unused-exemptions", false, "report TRG1203 for an exemption that excuses nothing (a warning elsewhere; vet has no warnings, so it is off by default)")
 	Analyzer.Flags.StringVar(&allowFlag, "allow", "", "comma-separated diagnostic codes (TRG0306) or functions (time.Now) to allow in pure code")
 }
 

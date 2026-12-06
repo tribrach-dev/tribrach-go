@@ -172,6 +172,9 @@ func checkGuards(pass *analysis.Pass, linked []Linked, report func(token.Pos, st
 			}
 			report(fi.at[src], "TRG1201", fmt.Sprintf("%s reads %s, which is guarded by %s, but never applies it: call the function linked to %s (or one that calls it) on this path, or mark %s //tribrach:exempt %s and say why", fi.decl.Name.Name, qualified(src), f.Lean, f.Lean, fi.decl.Name.Name, f.Lean))
 		case guard.ExemptUnused:
+			if !unusedExemptFlag {
+				continue
+			}
 			report(fi.decl.Name.Pos(), "TRG1203", fmt.Sprintf("%s is exempt from %s but calls no source guarded by it: remove the //tribrach:exempt %s", fi.decl.Name.Name, f.Lean, f.Lean))
 		}
 	}
