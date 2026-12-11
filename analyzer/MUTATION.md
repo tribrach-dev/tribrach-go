@@ -13,9 +13,9 @@ Hand-written cases with clean twins are in [GRID.md](GRID.md).
 | helper, same package | ✓ | ✓ | ✓ | ✓ | ✓ | 5/5 |
 | method on a value | ✓ | ✓ | ✓ | ✓ | ✓ | 5/5 |
 | generic helper | ✓ | ✓ | ✓ | ✓ | ✓ | 5/5 |
-| interface | ✗ | ✗ | ✗ | ✗ | ✗ | 0/5 |
-| function value | ✗ | ✗ | ✗ | ✗ | ✗ | 0/5 |
-| helper, other package | ✗ | ✗ | ✗ | ✗ | ✗ | 0/5 |
+| interface | ✓ | ✓ | ✓ | ✓ | ✓ | 5/5 |
+| function value | ✓ | ✓ | ✓ | ✓ | ✓ | 5/5 |
+| helper, other package | ✓ | ✓ | ✓ | ✓ | ✓ | 5/5 |
 | package variable | ✓ | ✓ | ✓ | ✓ | ✓ | 5/5 |
 
-35 of 50 injections caught.
+50 of 50 injections caught.

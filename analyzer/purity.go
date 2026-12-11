@@ -63,7 +63,7 @@ func funcName(fn *types.Func) string {
 	return fn.Pkg().Path() + "." + fn.Name()
 }
 
-func checkPurity(pass *analysis.Pass, l Linked, pure map[*types.Func]bool, allow map[string]bool,
+func checkPurity(pass *analysis.Pass, l Linked, pure map[*types.Func]bool, eff *effects, allow map[string]bool,
 	report func(token.Pos, string, string)) {
 	subject := l.Decl.Name.Name
 	if l.Lean != "" {
@@ -77,24 +77,52 @@ func checkPurity(pass *analysis.Pass, l Linked, pure map[*types.Func]bool, allow
 		seen[code+what] = true
 		report(pos, code, fmt.Sprintf("%s uses %s; %s", subject, what, reasons[code]))
 	}
+	// use judges a function that the body calls or takes as a value.
+	use := func(pos token.Pos, fn *types.Func) {
+		if fn.Pkg() == nil {
+			return
+		}
+		if code := classifyCall(fn); code != "" {
+			flag(pos, code, funcName(fn))
+		} else if fn.Pkg() == pass.Pkg && !pure[fn.Origin()] {
+			if sig, ok := fn.Type().(*types.Signature); ok && !isInterfaceMethod(sig) {
+				flag(pos, "TRG0307", funcName(fn.Origin()))
+			}
+		} else if fn.Pkg() != pass.Pkg && !isPure(pass, fn, pure) {
+			// Another package: only what its facts say it reaches.
+			if r := eff.of(fn); r != nil {
+				r = eff.through(r, fn)
+				flag(pos, r.code, r.what)
+			}
+		}
+	}
+	called := map[*ast.Ident]bool{}
 	ast.Inspect(l.Decl.Body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.CallExpr:
-			fn, ok := typeutil.Callee(pass.TypesInfo, x).(*types.Func)
-			if !ok || fn.Pkg() == nil {
-				return true
+			fun := ast.Unparen(x.Fun)
+			if ix, ok := fun.(*ast.IndexExpr); ok {
+				fun = ix.X
+			} else if ix, ok := fun.(*ast.IndexListExpr); ok {
+				fun = ix.X
 			}
-			if code := classifyCall(fn); code != "" {
-				flag(x.Pos(), code, funcName(fn))
-			} else if fn.Pkg() == pass.Pkg && !pure[fn] && fn.Origin() == fn {
-				if sig, ok := fn.Type().(*types.Signature); ok && !isInterfaceMethod(sig) {
-					flag(x.Pos(), "TRG0307", funcName(fn))
-				}
+			switch f := fun.(type) {
+			case *ast.Ident:
+				called[f] = true
+			case *ast.SelectorExpr:
+				called[f.Sel] = true
+			}
+			if fn, ok := typeutil.Callee(pass.TypesInfo, x).(*types.Func); ok {
+				use(x.Pos(), fn)
 			}
 		case *ast.Ident:
 			if v, ok := pass.TypesInfo.Uses[x].(*types.Var); ok && v.Pkg() != nil && !v.IsField() &&
 				v.Parent() == v.Pkg().Scope() {
 				flag(x.Pos(), "TRG0304", "the package variable "+v.Pkg().Path()+"."+v.Name())
+			}
+			// A function taken as a value (f := time.Now) is used too.
+			if fn, ok := pass.TypesInfo.Uses[x].(*types.Func); ok && !called[x] {
+				use(x.Pos(), fn)
 			}
 		case *ast.GoStmt:
 			flag(x.Pos(), "TRG0305", "a goroutine")
