@@ -19,12 +19,19 @@ var update = flag.Bool("update", false, "rewrite analyzer/GRID.md from the grid'
 // gridRows lists the grid's rows: the rule, then the test package.
 var gridRows = []struct{ rule, pkg string }{
 	{"TRG0301 clock", "clock"},
+	{"TRG0302 randomness", "random"},
+	{"TRG0303 I/O", "io"},
+	{"TRG0304 shared state", "state"},
+	{"TRG0305 concurrency", "conc"},
+	{"TRG0306 map order", "maporder"},
+	{"TRG1201 one rule, every path", "guard"},
 }
 
 var (
-	wantRe    = regexp.MustCompile(`// want "(TRG\d{4})`)
+	wantRe    = regexp.MustCompile("// want [\"`](TRG\\d{4})")
 	gapRe     = regexp.MustCompile(`// gap: (.*)$`)
 	trustedRe = regexp.MustCompile(`// trusted: (.*)$`)
+	falseRe   = regexp.MustCompile(`// false-alarm: (.*)$`)
 )
 
 // TestGridTable keeps analyzer/GRID.md in step with the grid's markers.
@@ -45,7 +52,7 @@ func TestGridTable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		caught, gaps, trusted, quiet := 0, 0, 0, 0
+		caught, gaps, falseAlarms, trusted, quiet := 0, 0, 0, 0, 0
 		for _, c := range cases {
 			switch {
 			case strings.HasPrefix(c.result, "caught"):
@@ -54,11 +61,13 @@ func TestGridTable(t *testing.T) {
 				gaps++
 			case strings.HasPrefix(c.result, "trusted"):
 				trusted++
+			case strings.HasPrefix(c.result, "false alarm"):
+				falseAlarms++
 			default:
 				quiet++
 			}
 		}
-		fmt.Fprintf(&b, "\n## %s\n\n%d caught, %d gaps, %d trusted by design, %d clean twins quiet.\n\n", row.rule, caught, gaps, trusted, quiet)
+		fmt.Fprintf(&b, "\n## %s\n\n%d caught, %d gaps, %d false alarms, %d trusted by design, %d clean twins quiet.\n\n", row.rule, caught, gaps, falseAlarms, trusted, quiet)
 		b.WriteString("| Column | Case | Result |\n|---|---|---|\n")
 		for _, c := range cases {
 			fmt.Fprintf(&b, "| %s | `%s` | %s |\n", c.column, c.name, c.result)
@@ -113,9 +122,17 @@ func readGrid(dir string) ([]gridCase, error) {
 			}
 			result := "quiet"
 			from, to := fset.Position(fd.Body.Pos()).Line, fset.Position(fd.Body.End()).Line
+			falseAlarm := ""
 			for _, line := range lines[from-1 : to] {
+				if m := falseRe.FindStringSubmatch(line); m != nil {
+					falseAlarm = m[1]
+					continue
+				}
 				if m := wantRe.FindStringSubmatch(line); m != nil {
 					result = "caught (" + m[1] + ")"
+					if falseAlarm != "" {
+						result = "false alarm (" + m[1] + "): " + falseAlarm
+					}
 					break
 				}
 				if m := gapRe.FindStringSubmatch(line); m != nil {
