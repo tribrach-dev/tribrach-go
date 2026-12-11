@@ -81,8 +81,13 @@ value (the standard library is judged by the list above). Inside a pure
 function, calls through an interface or a function parameter are trusted;
 instead, every call site of that pure function is checked, and a value whose
 concrete type or function is known there must be pure too (an interface
-value or parameter of unknown type stays trusted). The remaining gap is a
-struct field holding a function.
+value or parameter of unknown type stays trusted). GRID.md has a row per
+rule (clock, randomness, I/O, shared state, concurrency, map order); the
+known gaps include a struct field holding a function, writes through pointer
+and slice parameters, `maphash`'s random seed, `runtime` facts and ranging
+over `maps.Keys`, and the known false alarms are seeded `math/rand`
+generators, `fmt.Fprintf` into a local buffer, `net/url`, read-only lookup
+tables and order-free or sorted map loops.
 
 [`analyzer/MUTATION.md`](analyzer/MUTATION.md) is the same question asked
 mechanically: each effect (clock, randomness, I/O, shared state) is injected

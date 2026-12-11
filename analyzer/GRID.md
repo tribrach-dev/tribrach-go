@@ -9,7 +9,7 @@ so a fixed gap has to be flipped to caught here.
 
 ## TRG0301 clock
 
-16 caught, 1 gaps, 2 trusted by design, 9 clean twins quiet.
+16 caught, 1 gaps, 0 false alarms, 2 trusted by design, 9 clean twins quiet.
 
 | Column | Case | Result |
 |---|---|---|
@@ -41,3 +41,81 @@ so a fixed gap has to be flipped to caught here.
 | shadowed name | `OpenShadowed` | quiet |
 | until a time | `UntilStart` | caught (TRG0301) |
 | method on a value | `OpenMethod` | caught (TRG0307) |
+
+## TRG0302 randomness
+
+2 caught, 1 gaps, 1 false alarms, 0 trusted by design, 2 clean twins quiet.
+
+| Column | Case | Result |
+|---|---|---|
+| math/rand | `Roll` | caught (TRG0302) |
+| math/rand | `RollGiven` | quiet |
+| math/rand/v2 | `RollV2` | caught (TRG0302) |
+| seeded generator passed in | `RollSeeded` | false alarm (TRG0302): a seeded generator is deterministic, but all of math/rand is listed |
+| hash with a random seed | `Bucket` | gap: maphash.MakeSeed is random |
+| hash with a random seed | `BucketGiven` | quiet |
+
+## TRG0303 I/O
+
+4 caught, 1 gaps, 2 false alarms, 1 trusted by design, 4 clean twins quiet.
+
+| Column | Case | Result |
+|---|---|---|
+| environment | `Region` | caught (TRG0303) |
+| environment | `RegionGiven` | quiet |
+| printing | `Shout` | caught (TRG0303) |
+| formatting | `Label` | quiet |
+| formatting into a buffer | `LabelBuf` | false alarm (TRG0303): writing to a local buffer touches nothing outside |
+| string builder | `LabelBuilder` | quiet |
+| parsing a URL | `Host` | false alarm (TRG0303): url.Parse is pure, but everything under net/ is listed |
+| process facts | `Workers` | gap: runtime facts differ by machine |
+| command-line arguments | `First` | caught (TRG0304) |
+| reader parameter | `Head` | trusted: the reader is checked where Head is called |
+| reader parameter, at the call site | `HeadOfStdin` | caught (TRG0303) |
+| reader parameter, at the call site | `HeadOf` | quiet |
+
+## TRG0304 shared state
+
+4 caught, 2 gaps, 1 false alarms, 0 trusted by design, 4 clean twins quiet.
+
+| Column | Case | Result |
+|---|---|---|
+| package variable write | `Add` | caught (TRG0304) |
+| package variable read | `Total` | caught (TRG0304) |
+| constant | `WithFee` | quiet |
+| read-only lookup table | `Rate` | false alarm (TRG0304): a table nobody writes after init |
+| table passed in | `RateIn` | quiet |
+| write through a pointer parameter | `Reset` | gap: writing through a pointer parameter |
+| write through a pointer parameter | `Reset2` | quiet |
+| write to a slice parameter | `Zero` | gap: the caller's backing array changes |
+| write to a slice parameter | `Zeroed` | quiet |
+| unmarked helper that writes state | `AddVia` | caught (TRG0307) |
+| sync.Once | `Init` | caught (TRG0304) |
+
+## TRG0305 concurrency
+
+4 caught, 0 gaps, 0 false alarms, 2 trusted by design, 1 clean twins quiet.
+
+| Column | Case | Result |
+|---|---|---|
+| goroutine | `Spawn` | caught (TRG0305) |
+| channel receive | `Next` | caught (TRG0305) |
+| channel value | `Cap` | quiet |
+| wait group | `Wait` | caught (TRG0305) |
+| context | `Cancelled` | caught (TRG0305) |
+| context deadline | `HasDeadline` | trusted: an interface method; the context's type isn't known |
+| context, at the call site | `HasDeadlineNow` | trusted: context.Background returns an interface |
+
+## TRG0306 map order
+
+2 caught, 1 gaps, 2 false alarms, 0 trusted by design, 2 clean twins quiet.
+
+| Column | Case | Result |
+|---|---|---|
+| range over a map | `First` | caught (TRG0306) |
+| range over a map, order-free result | `Sum` | false alarm (TRG0306): the result doesn't depend on the order |
+| range over maps.Keys | `FirstKey` | gap: an iterator over a map has no order either |
+| sorted keys | `FirstSorted` | quiet |
+| map order inside a helper | `FirstVia` | caught (TRG0307) |
+| sort.Strings after collecting keys | `Keys` | false alarm (TRG0306): the keys are sorted before they're used |
+| printing a map | `Show` | quiet |
