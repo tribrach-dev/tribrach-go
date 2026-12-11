@@ -32,7 +32,7 @@ var Analyzer = &analysis.Analyzer{
 	Name:      "tribrach",
 	Doc:       "check //tribrach: links, purity and drift against the Lean manifest, shells around printed kernels, and that every caller of a guarded source applies its rule",
 	Run:       run,
-	FactTypes: []analysis.Fact{new(StepFact), new(GuardFact), new(ReachFact), new(EffectFact), new(PureFact)},
+	FactTypes: []analysis.Fact{new(StepFact), new(GuardFact), new(ReachFact), new(EffectFact), new(PureFact), new(ConstFact)},
 }
 
 var (

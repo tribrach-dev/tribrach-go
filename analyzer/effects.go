@@ -57,11 +57,15 @@ type effects struct {
 	decls map[*types.Func]*ast.FuncDecl
 	memo  map[*types.Func]*effect // nil value: pure
 	busy  map[*types.Func]bool
+	c     *consts
+	vmemo map[*types.Var]*effect
+	vbusy map[*types.Var]bool
 }
 
 func newEffects(pass *analysis.Pass) *effects {
 	e := &effects{pass: pass, decls: map[*types.Func]*ast.FuncDecl{},
-		memo: map[*types.Func]*effect{}, busy: map[*types.Func]bool{}}
+		memo: map[*types.Func]*effect{}, busy: map[*types.Func]bool{},
+		c: newConsts(pass.TypesInfo, pass.Files), vmemo: map[*types.Var]*effect{}, vbusy: map[*types.Var]bool{}}
 	for _, f := range pass.Files {
 		for _, d := range f.Decls {
 			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
@@ -131,6 +135,10 @@ func (e *effects) body(body ast.Node) *effect {
 				if r := e.of(fn); r != nil {
 					found = e.through(r, fn)
 				}
+			}
+			// So does a constant variable holding one (var now = time.Now).
+			if v, ok := info.Uses[x].(*types.Var); ok && isPackageVar(v) {
+				found = e.ofVar(v)
 			}
 		case *ast.GoStmt:
 			found = &effect{"TRG0305", "a goroutine"}
@@ -202,7 +210,17 @@ func packageVar(info *types.Info, x ast.Expr) *types.Var {
 // in its own package and trusted elsewhere); PureFact goes on pure functions
 // that take an interface or function, so their call sites can be checked.
 func exportEffects(pass *analysis.Pass, e *effects, pure map[*types.Func]bool) {
-	if isStd(pass.Pkg.Path()) {
+	std := isStd(pass.Pkg.Path())
+	for v, ok := range e.c.isC {
+		if !ok || !v.Exported() {
+			continue
+		}
+		pass.ExportObjectFact(v, &ConstFact{})
+		if r := e.ofVar(v); r != nil && !std {
+			pass.ExportObjectFact(v, &EffectFact{Code: r.code, What: r.what})
+		}
+	}
+	if std {
 		return
 	}
 	for fn := range e.decls {
@@ -316,12 +334,20 @@ func funcArgEffect(info *types.Info, e *effects, arg ast.Expr) (*effect, string)
 		if fn, ok := info.Uses[id].(*types.Func); ok {
 			return e.of(fn), funcName(fn.Origin())
 		}
+		if v, ok := info.Uses[id].(*types.Var); ok && isPackageVar(v) {
+			return e.ofVar(v), varName(v)
+		}
 	}
 	return nil, ""
 }
 
 func ifaceArgEffect(pass *analysis.Pass, e *effects, arg ast.Expr, iface *types.Interface) (*effect, string) {
 	t := pass.TypesInfo.TypeOf(arg)
+	if id := calleeIdent(arg); id != nil {
+		if v, ok := pass.TypesInfo.Uses[id].(*types.Var); ok && isPackageVar(v) && types.IsInterface(t) {
+			return e.ofVar(v), varName(v) // var rander = rand.Reader
+		}
+	}
 	if t == nil || types.IsInterface(t) {
 		return nil, ""
 	}
@@ -335,4 +361,66 @@ func ifaceArgEffect(pass *analysis.Pass, e *effects, arg ast.Expr, iface *types.
 		}
 	}
 	return nil, ""
+}
+
+func isPackageVar(v *types.Var) bool {
+	return v.Pkg() != nil && !v.IsField() && v.Parent() == v.Pkg().Scope()
+}
+
+func varName(v *types.Var) string { return v.Pkg().Path() + "." + v.Name() }
+
+// classifyVar names the effect of reading a standard library variable
+// that is a source of randomness (crypto/rand.Reader).
+func classifyVar(v *types.Var) string {
+	switch v.Pkg().Path() {
+	case "math/rand", "math/rand/v2", "crypto/rand":
+		return "TRG0302"
+	}
+	return ""
+}
+
+// isConst reports whether a package variable acts as a constant (see
+// consts): judged here for this package, by ConstFact for others.
+func (e *effects) isConst(v *types.Var) bool {
+	if v.Pkg() == e.pass.Pkg {
+		return e.c.isC[v]
+	}
+	var f ConstFact
+	return e.pass.ImportObjectFact(v, &f)
+}
+
+// ofVar returns the effect of reading a package variable: a randomness
+// source, or a constant whose initial value reaches an effect
+// (var timeNow = time.Now). Other variables are judged by checkPurity.
+func (e *effects) ofVar(v *types.Var) *effect {
+	if code := classifyVar(v); code != "" {
+		return &effect{code, varName(v)}
+	}
+	if v.Pkg() != e.pass.Pkg {
+		if isStd(v.Pkg().Path()) {
+			return nil
+		}
+		var f EffectFact
+		if e.pass.ImportObjectFact(v, &f) {
+			return &effect{f.Code, f.What}
+		}
+		return nil
+	}
+	if !e.c.isC[v] || e.c.init[v] == nil {
+		return nil
+	}
+	if r, ok := e.vmemo[v]; ok {
+		return r
+	}
+	if e.vbusy[v] {
+		return nil
+	}
+	e.vbusy[v] = true
+	r := e.body(e.c.init[v])
+	delete(e.vbusy, v)
+	if r != nil && !strings.Contains(r.what, " (through ") {
+		r = &effect{r.code, r.what + " (through " + varName(v) + ")"}
+	}
+	e.vmemo[v] = r
+	return r
 }

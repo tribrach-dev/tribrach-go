@@ -41,7 +41,8 @@ func classifyCall(fn *types.Func) string {
 	}
 	path, name := fn.Pkg().Path(), fn.Name()
 	switch {
-	case path == "time" && clockFuncs[name]:
+	case path == "time" && clockFuncs[name] && fn.Type().(*types.Signature).Recv() == nil:
+		// time.After reads the clock; (time.Time).After compares two times.
 		return "TRG0301"
 	case path == "math/rand" || path == "math/rand/v2" || path == "crypto/rand":
 		return "TRG0302"
@@ -116,9 +117,14 @@ func checkPurity(pass *analysis.Pass, l Linked, pure map[*types.Func]bool, eff *
 				use(x.Pos(), fn)
 			}
 		case *ast.Ident:
-			if v, ok := pass.TypesInfo.Uses[x].(*types.Var); ok && v.Pkg() != nil && !v.IsField() &&
-				v.Parent() == v.Pkg().Scope() {
-				flag(x.Pos(), "TRG0304", "the package variable "+v.Pkg().Path()+"."+v.Name())
+			if v, ok := pass.TypesInfo.Uses[x].(*types.Var); ok && isPackageVar(v) {
+				// A constant (a table nobody writes) is fine unless what it
+				// holds reaches an effect (var timeNow = time.Now).
+				if r := eff.ofVar(v); r != nil {
+					flag(x.Pos(), r.code, r.what)
+				} else if !eff.isConst(v) {
+					flag(x.Pos(), "TRG0304", "the package variable "+varName(v))
+				}
 			}
 			// A function taken as a value (f := time.Now) is used too.
 			if fn, ok := pass.TypesInfo.Uses[x].(*types.Func); ok && !called[x] {

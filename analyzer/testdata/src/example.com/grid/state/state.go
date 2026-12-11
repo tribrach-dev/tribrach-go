@@ -2,7 +2,11 @@
 // Markers as in ../clock; a false-alarm: line marks a report that is wrong.
 package state
 
-import "sync"
+import (
+	"encoding/binary"
+	"math/big"
+	"sync"
+)
 
 var total int
 
@@ -34,13 +38,12 @@ func WithFee(n int) int { return n + fee }
 
 // grid: read-only lookup table
 //
-// The table is never written after init, so reading it is pure; Go can't
-// say so, so the analyzer can't tell.
+// The table is never written or passed on after init, so the analyzer
+// treats it as a constant.
 //
 //tribrach:pure
 func Rate(kind string) int {
-	// false-alarm: a table nobody writes after init
-	return rates[kind] // want "TRG0304 Rate uses the package variable example.com/grid/state.rates"
+	return rates[kind]
 }
 
 // grid: table passed in (clean twin)
@@ -93,4 +96,38 @@ func bump(n int) int { total += n; return total } // want bump:"effect TRG0304 t
 func Init() int {
 	once.Do(func() {}) // want "TRG0304 Init uses the package variable example.com/grid/state.once" "TRG0305 Init uses \\(\\*sync.Once\\).Do"
 	return 0
+}
+
+var limits = map[string]int{"standard": 10}
+
+// Limits hands the table out, so anyone may change it.
+func Limits() map[string]int { return limits }
+
+// grid: table that escapes
+//
+//tribrach:pure
+func Limit(kind string) int {
+	return limits[kind] // want "TRG0304 Limit uses the package variable example.com/grid/state.limits"
+}
+
+var codes = [4]byte{'a', 'b', 'c', 'd'}
+
+// grid: array table
+//
+//tribrach:pure
+func Code(i int) byte { return codes[i%4] }
+
+// grid: standard library constant variable
+//
+//tribrach:pure
+func Word(b []byte) uint16 { return binary.BigEndian.Uint16(b) }
+
+var one = big.NewInt(1)
+
+// grid: shared pointer constant
+//
+//tribrach:pure
+func IsOne(n *big.Int) bool {
+	// false-alarm: one is never changed, but a pointer passed on could be
+	return n.Cmp(one) == 0 // want "TRG0304 IsOne uses the package variable example.com/grid/state.one"
 }

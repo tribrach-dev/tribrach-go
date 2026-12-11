@@ -9,7 +9,7 @@ so a fixed gap has to be flipped to caught here.
 
 ## TRG0301 clock
 
-16 caught, 1 gaps, 0 false alarms, 2 trusted by design, 9 clean twins quiet.
+19 caught, 1 gaps, 0 false alarms, 2 trusted by design, 11 clean twins quiet.
 
 | Column | Case | Result |
 |---|---|---|
@@ -37,14 +37,19 @@ so a fixed gap has to be flipped to caught here.
 | unmarked helper, same package | `OpenHelper` | caught (TRG0307) |
 | other package | `OpenOtherPkg` | caught (TRG0301) |
 | other package | `OpenOtherPkgGiven` | quiet |
-| package variable set from the clock | `OpenSinceStart` | caught (TRG0304) |
+| package variable set from the clock | `OpenSinceStart` | caught (TRG0301) |
 | shadowed name | `OpenShadowed` | quiet |
 | until a time | `UntilStart` | caught (TRG0301) |
 | method on a value | `OpenMethod` | caught (TRG0307) |
+| package function variable | `OpenViaPkgVar` | caught (TRG0301) |
+| package function variable that is reassigned | `OpenViaHook` | caught (TRG0304) |
+| other package's function variable | `OpenViaOtherPkgVar` | caught (TRG0301) |
+| other package's constant table | `DayName` | quiet |
+| method named like a clock function | `StartedBy` | quiet |
 
 ## TRG0302 randomness
 
-2 caught, 1 gaps, 1 false alarms, 0 trusted by design, 2 clean twins quiet.
+4 caught, 1 gaps, 1 false alarms, 0 trusted by design, 3 clean twins quiet.
 
 | Column | Case | Result |
 |---|---|---|
@@ -54,6 +59,9 @@ so a fixed gap has to be flipped to caught here.
 | seeded generator passed in | `RollSeeded` | false alarm (TRG0302): a seeded generator is deterministic, but all of math/rand is listed |
 | hash with a random seed | `Bucket` | gap: maphash.MakeSeed is random |
 | hash with a random seed | `BucketGiven` | quiet |
+| package variable holding a random source | `Token` | caught (TRG0302) |
+| random source passed in | `TokenFrom` | quiet |
+| random source passed at the call site | `NewToken` | caught (TRG0302) |
 
 ## TRG0303 I/O
 
@@ -76,14 +84,14 @@ so a fixed gap has to be flipped to caught here.
 
 ## TRG0304 shared state
 
-4 caught, 2 gaps, 1 false alarms, 0 trusted by design, 4 clean twins quiet.
+5 caught, 2 gaps, 1 false alarms, 0 trusted by design, 7 clean twins quiet.
 
 | Column | Case | Result |
 |---|---|---|
 | package variable write | `Add` | caught (TRG0304) |
 | package variable read | `Total` | caught (TRG0304) |
 | constant | `WithFee` | quiet |
-| read-only lookup table | `Rate` | false alarm (TRG0304): a table nobody writes after init |
+| read-only lookup table | `Rate` | quiet |
 | table passed in | `RateIn` | quiet |
 | write through a pointer parameter | `Reset` | gap: writing through a pointer parameter |
 | write through a pointer parameter | `Reset2` | quiet |
@@ -91,6 +99,10 @@ so a fixed gap has to be flipped to caught here.
 | write to a slice parameter | `Zeroed` | quiet |
 | unmarked helper that writes state | `AddVia` | caught (TRG0307) |
 | sync.Once | `Init` | caught (TRG0304) |
+| table that escapes | `Limit` | caught (TRG0304) |
+| array table | `Code` | quiet |
+| standard library constant variable | `Word` | quiet |
+| shared pointer constant | `IsOne` | false alarm (TRG0304): one is never changed, but a pointer passed on could be |
 
 ## TRG0305 concurrency
 
