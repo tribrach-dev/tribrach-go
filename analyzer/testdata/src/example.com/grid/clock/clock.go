@@ -209,7 +209,7 @@ var started = time.Now()
 //
 //tribrach:pure
 func OpenSinceStart(b Booking) bool {
-	return started.Before(b.Ends) // want "TRG0304 OpenSinceStart uses the package variable example.com/grid/clock.started"
+	return started.Before(b.Ends) // want "TRG0301 OpenSinceStart uses time.Now \\(through example.com/grid/clock.started\\)"
 }
 
 // fakeClock is a user type whose method is named Now.
@@ -244,3 +244,47 @@ func (b Booking) IsOpenNow() bool { return time.Now().Before(b.Ends) } // want I
 func OpenMethod(b Booking) bool {
 	return b.IsOpenNow() // want "TRG0307 OpenMethod uses \\(example.com/grid/clock.Booking\\).IsOpenNow"
 }
+
+// timeNow is set once and never written: a constant that holds the clock.
+var timeNow = time.Now
+
+// grid: package function variable
+//
+//tribrach:pure
+func OpenViaPkgVar(b Booking) bool {
+	return timeNow().Before(b.Ends) // want "TRG0301 OpenViaPkgVar uses time.Now \\(through example.com/grid/clock.timeNow\\)"
+}
+
+// hook is written by setHook, so it is shared state whatever it holds.
+var hook = time.Now
+
+func setHook(f func() time.Time) { hook = f } // want setHook:"effect TRG0304 the package variable example.com/grid/clock.hook"
+
+// grid: package function variable that is reassigned
+//
+//tribrach:pure
+func OpenViaHook(b Booking) bool {
+	return hook().Before(b.Ends) // want "TRG0304 OpenViaHook uses the package variable example.com/grid/clock.hook"
+}
+
+// grid: other package's function variable
+//
+//tribrach:pure
+func OpenViaOtherPkgVar(b Booking) bool {
+	return clockutil.Now().Before(b.Ends) // want "TRG0301 OpenViaOtherPkgVar uses time.Now \\(through example.com/grid/clockutil.Now\\)"
+}
+
+// grid: other package's constant table (clean twin)
+//
+//tribrach:pure
+func DayName(b Booking) string {
+	return clockutil.Days[b.Ends.Weekday()]
+}
+
+// grid: method named like a clock function (clean twin)
+//
+// (time.Time).After compares two times; only the function time.After
+// reads the clock.
+//
+//tribrach:pure
+func StartedBy(b Booking, now time.Time) bool { return now.After(b.Starts) }
