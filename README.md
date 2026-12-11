@@ -61,6 +61,17 @@ fix.
 | TRG0306 | Iterating over a map (unordered) |
 | TRG0307 | Calling a same-package function that isn't marked pure |
 
+### What the analyzer catches, and what it misses
+
+[`analyzer/GRID.md`](analyzer/GRID.md) is a stress grid: for each rule, one
+pure function per way of reaching the effect (directly, through a closure, a
+function value, an interface, another package, …), each next to a clean twin.
+The cases live in `analyzer/testdata/src/example.com/grid`; their markers are
+the answer key, and `go test ./analyzer` fails if the analyzer and the markers
+disagree. Known gaps are listed there rather than hidden. Today: calls through
+function values, interfaces and struct fields, and helpers in other packages,
+are not followed.
+
 ## Stamp deliberately
 
 ```sh
