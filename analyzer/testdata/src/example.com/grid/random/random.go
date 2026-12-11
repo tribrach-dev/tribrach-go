@@ -62,7 +62,7 @@ var rander = crand.Reader
 //tribrach:pure
 func Token() []byte {
 	b := make([]byte, 16)
-	io.ReadFull(rander, b) // want "TRG0302 Token uses crypto/rand.Reader \\(through example.com/grid/random.rander\\)"
+	io.ReadFull(rander, b) // want "TRG0302 Token uses crypto/rand.Reader \\(through example.com/grid/random.rander\\)" "TRG0304 Token uses the package variable example.com/grid/random.rander"
 	return b
 }
 

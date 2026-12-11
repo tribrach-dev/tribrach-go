@@ -9,7 +9,7 @@ so a fixed gap has to be flipped to caught here.
 
 ## TRG0301 clock
 
-19 caught, 1 gaps, 0 false alarms, 2 trusted by design, 11 clean twins quiet.
+19 caught, 1 gaps, 1 false alarms, 2 trusted by design, 10 clean twins quiet.
 
 | Column | Case | Result |
 |---|---|---|
@@ -44,7 +44,7 @@ so a fixed gap has to be flipped to caught here.
 | package function variable | `OpenViaPkgVar` | caught (TRG0301) |
 | package function variable that is reassigned | `OpenViaHook` | caught (TRG0301) |
 | other package's function variable | `OpenViaOtherPkgVar` | caught (TRG0301) |
-| other package's constant table | `DayName` | quiet |
+| other package's constant table | `DayName` | false alarm (TRG0304): an assumed constant Go can't declare (core #136) |
 | method named like a clock function | `StartedBy` | quiet |
 
 ## TRG0302 randomness
@@ -84,14 +84,14 @@ so a fixed gap has to be flipped to caught here.
 
 ## TRG0304 shared state
 
-5 caught, 2 gaps, 1 false alarms, 0 trusted by design, 7 clean twins quiet.
+5 caught, 2 gaps, 4 false alarms, 0 trusted by design, 4 clean twins quiet.
 
 | Column | Case | Result |
 |---|---|---|
 | package variable write | `Add` | caught (TRG0304) |
 | package variable read | `Total` | caught (TRG0304) |
 | constant | `WithFee` | quiet |
-| read-only lookup table | `Rate` | quiet |
+| read-only lookup table | `Rate` | false alarm (TRG0304): an assumed constant Go can't declare (core #136) |
 | table passed in | `RateIn` | quiet |
 | write through a pointer parameter | `Reset` | gap: writing through a pointer parameter |
 | write through a pointer parameter | `Reset2` | quiet |
@@ -100,8 +100,8 @@ so a fixed gap has to be flipped to caught here.
 | unmarked helper that writes state | `AddVia` | caught (TRG0307) |
 | sync.Once | `Init` | caught (TRG0304) |
 | table that escapes | `Limit` | caught (TRG0304) |
-| array table | `Code` | quiet |
-| standard library constant variable | `Word` | quiet |
+| array table | `Code` | false alarm (TRG0304): an assumed constant Go can't declare (core #136) |
+| standard library constant variable | `Word` | false alarm (TRG0304): an assumed constant Go can't declare (core #136) |
 | shared pointer constant | `IsOne` | false alarm (TRG0304): one is never changed, but a pointer passed on could be |
 
 ## TRG0305 concurrency

@@ -56,7 +56,7 @@ fix.
 | TRG0301 | Clock reads in pure code |
 | TRG0302 | Randomness in pure code |
 | TRG0303 | I/O in pure code (os, net, log, fmt printing) |
-| TRG0304 | Package-level variables in pure code (other than constant ones, below) |
+| TRG0304 | Package-level variables in pure code |
 | TRG0305 | Goroutines, channels, select, sync |
 | TRG0306 | Iterating over a map (unordered) |
 | TRG0307 | Calling a same-package function that isn't marked pure |
@@ -86,23 +86,19 @@ rule (clock, randomness, I/O, shared state, concurrency, map order); the
 known gaps include a struct field holding a function, writes through pointer
 and slice parameters, `maphash`'s random seed, `runtime` facts and ranging
 over `maps.Keys`, and the known false alarms are seeded `math/rand`
-generators, `fmt.Fprintf` into a local buffer, `net/url`, a shared pointer
-that is never changed (`var one = big.NewInt(1)`) and order-free or sorted map
-loops.
+generators, `fmt.Fprintf` into a local buffer, `net/url`, package variables
+that are never written and order-free or sorted map loops.
 
-A package variable that its package never writes acts as a constant and may
-be read by pure code: lookup tables, sentinel values, `binary.BigEndian`.
-"Never writes" means no assignment, `++`, `&x` or pointer-receiver method
-call anywhere in the package, and, for maps, slices and pointers, no use
-other than indexing, ranging and `len`, so the memory never escapes.
-Exported maps, slices and pointers never count, since any importer could
-change their contents. Writes in `_test.go` files don't count, since tests
-often swap a clock or reader in. A write to an exported variable from
-another package isn't seen. A constant holding a function or a reader is judged by what it
-holds: `var timeNow = time.Now` is the clock (TRG0301) and
+Go can only declare numbers, strings and booleans constant, so every read
+of a package variable in pure code is TRG0304, even a lookup table,
+`binary.BigEndian` or a variable nobody writes. These reads are the grid's
+main false alarms. Core issue
+[#136](https://github.com/tribrach-dev/tribrach/issues/136) proposes
+recording them as assumptions backed by a generated test, instead of
+reporting or passing them. A variable holding a function or reader is also
+judged by what it holds: `var timeNow = time.Now` is the clock (TRG0301) and
 `var rander = rand.Reader` is randomness (TRG0302), in its own package and,
-through facts, in others. If the package also writes such a variable (a
-`SetRand` hook), both are reported: the effect it starts with and TRG0304.
+through facts, in others.
 
 The guard row (TRG1201) shows the limits of "one rule, every path": it is
 reachability through static calls, so a function passes if it reaches the
