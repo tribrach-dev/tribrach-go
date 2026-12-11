@@ -72,6 +72,13 @@ disagree. Known gaps are listed there rather than hidden. Today: calls through
 function values, interfaces and struct fields, and helpers in other packages,
 are not followed.
 
+[`analyzer/MUTATION.md`](analyzer/MUTATION.md) is the same question asked
+mechanically: each effect (clock, randomness, I/O, shared state) is injected
+through each column into an otherwise clean pure function, and the table
+records which injections the analyzer reports (35 of 50 today; the misses are
+the interface, function-value and other-package columns). It only measures
+misses; false alarms are what the grid's clean twins are for.
+
 ## Stamp deliberately
 
 ```sh
