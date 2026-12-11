@@ -42,7 +42,7 @@ so a fixed gap has to be flipped to caught here.
 | until a time | `UntilStart` | caught (TRG0301) |
 | method on a value | `OpenMethod` | caught (TRG0307) |
 | package function variable | `OpenViaPkgVar` | caught (TRG0301) |
-| package function variable that is reassigned | `OpenViaHook` | caught (TRG0304) |
+| package function variable that is reassigned | `OpenViaHook` | caught (TRG0301) |
 | other package's function variable | `OpenViaOtherPkgVar` | caught (TRG0301) |
 | other package's constant table | `DayName` | quiet |
 | method named like a clock function | `StartedBy` | quiet |

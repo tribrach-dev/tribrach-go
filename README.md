@@ -96,11 +96,13 @@ be read by pure code: lookup tables, sentinel values, `binary.BigEndian`.
 call anywhere in the package, and, for maps, slices and pointers, no use
 other than indexing, ranging and `len`, so the memory never escapes.
 Exported maps, slices and pointers never count, since any importer could
-change their contents. A write to an exported variable from another package
-isn't seen. A constant holding a function or a reader is judged by what it
+change their contents. Writes in `_test.go` files don't count, since tests
+often swap a clock or reader in. A write to an exported variable from
+another package isn't seen. A constant holding a function or a reader is judged by what it
 holds: `var timeNow = time.Now` is the clock (TRG0301) and
 `var rander = rand.Reader` is randomness (TRG0302), in its own package and,
-through facts, in others.
+through facts, in others. If the package also writes such a variable (a
+`SetRand` hook), both are reported: the effect it starts with and TRG0304.
 
 The guard row (TRG1201) shows the limits of "one rule, every path": it is
 reachability through static calls, so a function passes if it reaches the

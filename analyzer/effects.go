@@ -65,7 +65,7 @@ type effects struct {
 func newEffects(pass *analysis.Pass) *effects {
 	e := &effects{pass: pass, decls: map[*types.Func]*ast.FuncDecl{},
 		memo: map[*types.Func]*effect{}, busy: map[*types.Func]bool{},
-		c: newConsts(pass.TypesInfo, pass.Files), vmemo: map[*types.Var]*effect{}, vbusy: map[*types.Var]bool{}}
+		c: newConsts(pass.Fset, pass.TypesInfo, pass.Files), vmemo: map[*types.Var]*effect{}, vbusy: map[*types.Var]bool{}}
 	for _, f := range pass.Files {
 		for _, d := range f.Decls {
 			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
@@ -212,18 +212,23 @@ func packageVar(info *types.Info, x ast.Expr) *types.Var {
 func exportEffects(pass *analysis.Pass, e *effects, pure map[*types.Func]bool) {
 	std := isStd(pass.Pkg.Path())
 	for v, ok := range e.c.isC {
-		if !ok || !v.Exported() {
+		if !v.Exported() {
 			continue
 		}
-		pass.ExportObjectFact(v, &ConstFact{})
+		if ok {
+			pass.ExportObjectFact(v, &ConstFact{})
+		}
 		if r := e.ofVar(v); r != nil && !std {
 			pass.ExportObjectFact(v, &EffectFact{Code: r.code, What: r.what})
 		}
 	}
-	if std {
-		return
+	if std || strings.HasSuffix(pass.Pkg.Path(), ".test") {
+		return // the standard library, or a generated test main
 	}
 	for fn := range e.decls {
+		if strings.HasSuffix(pass.Fset.File(fn.Pos()).Name(), "_test.go") {
+			continue // nothing outside the test binary calls test code
+		}
 		if pure[fn] {
 			if takesValues(fn) {
 				pass.ExportObjectFact(fn, &PureFact{})
@@ -390,8 +395,9 @@ func (e *effects) isConst(v *types.Var) bool {
 }
 
 // ofVar returns the effect of reading a package variable: a randomness
-// source, or a constant whose initial value reaches an effect
-// (var timeNow = time.Now). Other variables are judged by checkPurity.
+// source, or a variable whose initial value reaches an effect
+// (var timeNow = time.Now). If the package also writes the variable,
+// checkPurity reports that as shared state besides.
 func (e *effects) ofVar(v *types.Var) *effect {
 	if code := classifyVar(v); code != "" {
 		return &effect{code, varName(v)}
@@ -406,7 +412,7 @@ func (e *effects) ofVar(v *types.Var) *effect {
 		}
 		return nil
 	}
-	if !e.c.isC[v] || e.c.init[v] == nil {
+	if e.c.init[v] == nil {
 		return nil
 	}
 	if r, ok := e.vmemo[v]; ok {

@@ -245,7 +245,8 @@ func OpenMethod(b Booking) bool {
 	return b.IsOpenNow() // want "TRG0307 OpenMethod uses \\(example.com/grid/clock.Booking\\).IsOpenNow"
 }
 
-// timeNow is set once and never written: a constant that holds the clock.
+// timeNow is never written outside tests (clock_test.go swaps it): a
+// constant that holds the clock.
 var timeNow = time.Now
 
 // grid: package function variable
@@ -255,7 +256,7 @@ func OpenViaPkgVar(b Booking) bool {
 	return timeNow().Before(b.Ends) // want "TRG0301 OpenViaPkgVar uses time.Now \\(through example.com/grid/clock.timeNow\\)"
 }
 
-// hook is written by setHook, so it is shared state whatever it holds.
+// hook is written by setHook, so it is shared state as well as the clock.
 var hook = time.Now
 
 func setHook(f func() time.Time) { hook = f } // want setHook:"effect TRG0304 the package variable example.com/grid/clock.hook"
@@ -264,7 +265,7 @@ func setHook(f func() time.Time) { hook = f } // want setHook:"effect TRG0304 th
 //
 //tribrach:pure
 func OpenViaHook(b Booking) bool {
-	return hook().Before(b.Ends) // want "TRG0304 OpenViaHook uses the package variable example.com/grid/clock.hook"
+	return hook().Before(b.Ends) // want "TRG0301 OpenViaHook uses time.Now \\(through example.com/grid/clock.hook\\)" "TRG0304 OpenViaHook uses the package variable example.com/grid/clock.hook"
 }
 
 // grid: other package's function variable
