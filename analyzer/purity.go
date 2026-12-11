@@ -118,15 +118,16 @@ func checkPurity(pass *analysis.Pass, l Linked, pure map[*types.Func]bool, eff *
 			}
 		case *ast.Ident:
 			if v, ok := pass.TypesInfo.Uses[x].(*types.Var); ok && isPackageVar(v) {
-				// A constant (a table nobody writes) is fine unless what it
-				// holds reaches an effect (var timeNow = time.Now); a
-				// variable the package writes is shared state as well.
+				// What a variable holds may reach an effect
+				// (var timeNow = time.Now).
 				if r := eff.ofVar(v); r != nil {
 					flag(x.Pos(), r.code, r.what)
 				}
-				if !eff.isConst(v) {
-					flag(x.Pos(), "TRG0304", "the package variable "+varName(v))
-				}
+				// Go can't declare a table or a function constant, so a
+				// variable is shared state even if nothing writes it; core
+				// #136 proposes recording such reads as assumptions backed
+				// by a generated test instead.
+				flag(x.Pos(), "TRG0304", "the package variable "+varName(v))
 			}
 			// A function taken as a value (f := time.Now) is used too.
 			if fn, ok := pass.TypesInfo.Uses[x].(*types.Func); ok && !called[x] {

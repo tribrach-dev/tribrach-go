@@ -38,12 +38,14 @@ func WithFee(n int) int { return n + fee }
 
 // grid: read-only lookup table
 //
-// The table is never written or passed on after init, so the analyzer
-// treats it as a constant.
+// The table is never written or passed on after init, but Go can't
+// declare it constant, so the read is reported until core #136 lets it
+// be recorded as an assumption backed by a test.
 //
 //tribrach:pure
 func Rate(kind string) int {
-	return rates[kind]
+	// false-alarm: an assumed constant Go can't declare (core #136)
+	return rates[kind] // want "TRG0304 Rate uses the package variable example.com/grid/state.rates"
 }
 
 // grid: table passed in (clean twin)
@@ -115,12 +117,18 @@ var codes = [4]byte{'a', 'b', 'c', 'd'}
 // grid: array table
 //
 //tribrach:pure
-func Code(i int) byte { return codes[i%4] }
+func Code(i int) byte {
+	// false-alarm: an assumed constant Go can't declare (core #136)
+	return codes[i%4] // want "TRG0304 Code uses the package variable example.com/grid/state.codes"
+}
 
 // grid: standard library constant variable
 //
 //tribrach:pure
-func Word(b []byte) uint16 { return binary.BigEndian.Uint16(b) }
+func Word(b []byte) uint16 {
+	// false-alarm: an assumed constant Go can't declare (core #136)
+	return binary.BigEndian.Uint16(b) // want "TRG0304 Word uses the package variable encoding/binary.BigEndian"
+}
 
 var one = big.NewInt(1)
 

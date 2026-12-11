@@ -209,7 +209,7 @@ var started = time.Now()
 //
 //tribrach:pure
 func OpenSinceStart(b Booking) bool {
-	return started.Before(b.Ends) // want "TRG0301 OpenSinceStart uses time.Now \\(through example.com/grid/clock.started\\)"
+	return started.Before(b.Ends) // want "TRG0301 OpenSinceStart uses time.Now \\(through example.com/grid/clock.started\\)" "TRG0304 OpenSinceStart uses the package variable example.com/grid/clock.started"
 }
 
 // fakeClock is a user type whose method is named Now.
@@ -245,15 +245,15 @@ func OpenMethod(b Booking) bool {
 	return b.IsOpenNow() // want "TRG0307 OpenMethod uses \\(example.com/grid/clock.Booking\\).IsOpenNow"
 }
 
-// timeNow is never written outside tests (clock_test.go swaps it): a
-// constant that holds the clock.
+// timeNow is never written outside tests (clock_test.go swaps it), and it
+// holds the clock.
 var timeNow = time.Now
 
 // grid: package function variable
 //
 //tribrach:pure
 func OpenViaPkgVar(b Booking) bool {
-	return timeNow().Before(b.Ends) // want "TRG0301 OpenViaPkgVar uses time.Now \\(through example.com/grid/clock.timeNow\\)"
+	return timeNow().Before(b.Ends) // want "TRG0301 OpenViaPkgVar uses time.Now \\(through example.com/grid/clock.timeNow\\)" "TRG0304 OpenViaPkgVar uses the package variable example.com/grid/clock.timeNow"
 }
 
 // hook is written by setHook, so it is shared state as well as the clock.
@@ -272,14 +272,15 @@ func OpenViaHook(b Booking) bool {
 //
 //tribrach:pure
 func OpenViaOtherPkgVar(b Booking) bool {
-	return clockutil.Now().Before(b.Ends) // want "TRG0301 OpenViaOtherPkgVar uses time.Now \\(through example.com/grid/clockutil.Now\\)"
+	return clockutil.Now().Before(b.Ends) // want "TRG0301 OpenViaOtherPkgVar uses time.Now \\(through example.com/grid/clockutil.Now\\)" "TRG0304 OpenViaOtherPkgVar uses the package variable example.com/grid/clockutil.Now"
 }
 
-// grid: other package's constant table (clean twin)
+// grid: other package's constant table
 //
 //tribrach:pure
 func DayName(b Booking) string {
-	return clockutil.Days[b.Ends.Weekday()]
+	// false-alarm: an assumed constant Go can't declare (core #136)
+	return clockutil.Days[b.Ends.Weekday()] // want "TRG0304 DayName uses the package variable example.com/grid/clockutil.Days"
 }
 
 // grid: method named like a clock function (clean twin)
