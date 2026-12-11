@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"strings"
 )
 
 // ConstFact marks an exported package variable that its own package never
@@ -27,7 +28,7 @@ type consts struct {
 	isC  map[*types.Var]bool
 }
 
-func newConsts(info *types.Info, files []*ast.File) *consts {
+func newConsts(fset *token.FileSet, info *types.Info, files []*ast.File) *consts {
 	c := &consts{init: map[*types.Var]ast.Expr{}, isC: map[*types.Var]bool{}}
 	for _, f := range files {
 		for _, d := range f.Decls {
@@ -52,8 +53,13 @@ func newConsts(info *types.Info, files []*ast.File) *consts {
 			}
 		}
 	}
-	// Every use decides (declarations are Defs, not Uses).
+	// Every use decides (declarations are Defs, not Uses). Writes in
+	// _test.go files don't count: tests swap a clock or a reader in, and
+	// the code under test still runs with what the package set.
 	for _, f := range files {
+		if strings.HasSuffix(fset.File(f.Pos()).Name(), "_test.go") {
+			continue
+		}
 		c.scan(info, f)
 	}
 	return c

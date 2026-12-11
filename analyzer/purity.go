@@ -119,10 +119,12 @@ func checkPurity(pass *analysis.Pass, l Linked, pure map[*types.Func]bool, eff *
 		case *ast.Ident:
 			if v, ok := pass.TypesInfo.Uses[x].(*types.Var); ok && isPackageVar(v) {
 				// A constant (a table nobody writes) is fine unless what it
-				// holds reaches an effect (var timeNow = time.Now).
+				// holds reaches an effect (var timeNow = time.Now); a
+				// variable the package writes is shared state as well.
 				if r := eff.ofVar(v); r != nil {
 					flag(x.Pos(), r.code, r.what)
-				} else if !eff.isConst(v) {
+				}
+				if !eff.isConst(v) {
 					flag(x.Pos(), "TRG0304", "the package variable "+varName(v))
 				}
 			}
