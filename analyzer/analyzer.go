@@ -32,7 +32,7 @@ var Analyzer = &analysis.Analyzer{
 	Name:      "tribrach",
 	Doc:       "check //tribrach: links, purity and drift against the Lean manifest, shells around printed kernels, and that every caller of a guarded source applies its rule",
 	Run:       run,
-	FactTypes: []analysis.Fact{new(StepFact), new(GuardFact), new(ReachFact)},
+	FactTypes: []analysis.Fact{new(StepFact), new(GuardFact), new(ReachFact), new(EffectFact), new(PureFact)},
 }
 
 var (
@@ -218,11 +218,14 @@ func run(pass *analysis.Pass) (any, error) {
 			pureFuncs[obj] = true
 		}
 	}
+	eff := newEffects(pass)
+	exportEffects(pass, eff, pureFuncs)
 	for _, l := range linked {
 		if l.Pure && l.Decl.Body != nil {
-			checkPurity(pass, l, pureFuncs, allow, report)
+			checkPurity(pass, l, pureFuncs, eff, allow, report)
 		}
 	}
+	checkCallSites(pass, eff, pureFuncs, allow, report)
 	checkDrift(pass, linked, report)
 	checkShells(pass, linked, report)
 	checkGuards(pass, linked, report)

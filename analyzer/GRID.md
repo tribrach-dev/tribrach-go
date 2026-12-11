@@ -9,7 +9,7 @@ so a fixed gap has to be flipped to caught here.
 
 ## TRG0301 clock
 
-11 caught, 5 gaps, 7 clean twins quiet.
+16 caught, 1 gaps, 2 trusted by design, 9 clean twins quiet.
 
 | Column | Case | Result |
 |---|---|---|
@@ -22,15 +22,20 @@ so a fixed gap has to be flipped to caught here.
 | closure | `OpenClosure` | caught (TRG0301) |
 | closure | `OpenClosureGiven` | quiet |
 | defer | `OpenDefer` | caught (TRG0301) |
-| function value | `OpenViaValue` | gap: a function value is called, not time.Now itself |
-| function value as argument | `OpenViaArg` | gap: time.Now is passed, not called |
+| function value | `OpenViaValue` | caught (TRG0301) |
+| function value as argument | `OpenViaArg` | caught (TRG0301) |
 | function value as argument | `OpenViaArgGiven` | quiet |
-| interface | `OpenViaIface` | gap: an interface method may read the clock |
+| interface | `OpenViaIface` | trusted: checked where OpenViaIface is called |
+| interface, at the call site | `CheckOut` | caught (TRG0301) |
+| interface, at the call site | `CheckOutAt` | quiet |
+| interface, unknown value at the call site | `CheckOutWith` | trusted: the value's type isn't known here |
+| function value, at the call site | `Schedule` | caught (TRG0301) |
+| function value, at the call site | `ScheduleAt` | quiet |
 | struct field function | `Service.Open` | gap: a struct field holding a function |
 | generic helper | `OpenGeneric` | caught (TRG0307) |
 | generic helper | `OpenGenericGiven` | quiet |
 | unmarked helper, same package | `OpenHelper` | caught (TRG0307) |
-| other package | `OpenOtherPkg` | gap: helpers in other packages aren't followed |
+| other package | `OpenOtherPkg` | caught (TRG0301) |
 | other package | `OpenOtherPkgGiven` | quiet |
 | package variable set from the clock | `OpenSinceStart` | caught (TRG0304) |
 | shadowed name | `OpenShadowed` | quiet |

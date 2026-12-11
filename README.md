@@ -61,6 +61,10 @@ fix.
 | TRG0306 | Iterating over a map (unordered) |
 | TRG0307 | Calling a same-package function that isn't marked pure |
 
+TRG0301-TRG0305 are also reported where a pure function is passed an
+interface value or function that has the effect, and for helpers in other
+packages whose facts show it.
+
 ### What the analyzer catches, and what it misses
 
 [`analyzer/GRID.md`](analyzer/GRID.md) is a stress grid: for each rule, one
@@ -68,15 +72,22 @@ pure function per way of reaching the effect (directly, through a closure, a
 function value, an interface, another package, …), each next to a clean twin.
 The cases live in `analyzer/testdata/src/example.com/grid`; their markers are
 the answer key, and `go test ./analyzer` fails if the analyzer and the markers
-disagree. Known gaps are listed there rather than hidden. Today: calls through
-function values, interfaces and struct fields, and helpers in other packages,
-are not followed.
+disagree. Known gaps are listed there rather than hidden.
+
+Calls are followed into other packages through facts: an unmarked function
+outside the standard library that reaches the clock, randomness, I/O, shared
+state or concurrency is reported when pure code calls it or takes it as a
+value (the standard library is judged by the list above). Inside a pure
+function, calls through an interface or a function parameter are trusted;
+instead, every call site of that pure function is checked, and a value whose
+concrete type or function is known there must be pure too (an interface
+value or parameter of unknown type stays trusted). The remaining gap is a
+struct field holding a function.
 
 [`analyzer/MUTATION.md`](analyzer/MUTATION.md) is the same question asked
 mechanically: each effect (clock, randomness, I/O, shared state) is injected
 through each column into an otherwise clean pure function, and the table
-records which injections the analyzer reports (35 of 50 today; the misses are
-the interface, function-value and other-package columns). It only measures
+records which injections the analyzer reports (all 50 today). It only measures
 misses; false alarms are what the grid's clean twins are for.
 
 ## Stamp deliberately

@@ -22,8 +22,9 @@ var gridRows = []struct{ rule, pkg string }{
 }
 
 var (
-	wantRe = regexp.MustCompile(`// want "(TRG\d{4})`)
-	gapRe  = regexp.MustCompile(`// gap: (.*)$`)
+	wantRe    = regexp.MustCompile(`// want "(TRG\d{4})`)
+	gapRe     = regexp.MustCompile(`// gap: (.*)$`)
+	trustedRe = regexp.MustCompile(`// trusted: (.*)$`)
 )
 
 // TestGridTable keeps analyzer/GRID.md in step with the grid's markers.
@@ -44,18 +45,20 @@ func TestGridTable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		caught, gaps, quiet := 0, 0, 0
+		caught, gaps, trusted, quiet := 0, 0, 0, 0
 		for _, c := range cases {
 			switch {
 			case strings.HasPrefix(c.result, "caught"):
 				caught++
 			case strings.HasPrefix(c.result, "gap"):
 				gaps++
+			case strings.HasPrefix(c.result, "trusted"):
+				trusted++
 			default:
 				quiet++
 			}
 		}
-		fmt.Fprintf(&b, "\n## %s\n\n%d caught, %d gaps, %d clean twins quiet.\n\n", row.rule, caught, gaps, quiet)
+		fmt.Fprintf(&b, "\n## %s\n\n%d caught, %d gaps, %d trusted by design, %d clean twins quiet.\n\n", row.rule, caught, gaps, trusted, quiet)
 		b.WriteString("| Column | Case | Result |\n|---|---|---|\n")
 		for _, c := range cases {
 			fmt.Fprintf(&b, "| %s | `%s` | %s |\n", c.column, c.name, c.result)
@@ -117,6 +120,10 @@ func readGrid(dir string) ([]gridCase, error) {
 				}
 				if m := gapRe.FindStringSubmatch(line); m != nil {
 					result = "gap: " + m[1]
+					break
+				}
+				if m := trustedRe.FindStringSubmatch(line); m != nil {
+					result = "trusted: " + m[1]
 					break
 				}
 			}

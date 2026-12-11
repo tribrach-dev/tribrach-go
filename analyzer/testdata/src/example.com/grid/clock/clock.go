@@ -83,7 +83,7 @@ func OpenDefer(b Booking) (open bool) {
 //
 //tribrach:pure
 func OpenViaValue(b Booking) bool {
-	f := time.Now // gap: a function value is called, not time.Now itself
+	f := time.Now // want "TRG0301 OpenViaValue uses time.Now"
 	return f().Before(b.Ends)
 }
 
@@ -91,11 +91,11 @@ func OpenViaValue(b Booking) bool {
 //
 //tribrach:pure
 func OpenViaArg(b Booking) bool {
-	return before(time.Now, b.Ends) // gap: time.Now is passed, not called
+	return before(time.Now, b.Ends) // want "TRG0301 OpenViaArg uses time.Now"
 }
 
 //tribrach:pure
-func before(now func() time.Time, t time.Time) bool { return now().Before(t) }
+func before(now func() time.Time, t time.Time) bool { return now().Before(t) } // want before:"pure"
 
 // grid: function value as argument (clean twin)
 //
@@ -109,11 +109,46 @@ type Clock interface{ Now() time.Time }
 
 // grid: interface
 //
-// Interface methods are trusted today: the caller chose the implementation.
+// Inside a pure function an interface method is trusted; every call site
+// is checked instead (below).
 //
 //tribrach:pure
-func OpenViaIface(b Booking, c Clock) bool {
-	return c.Now().Before(b.Ends) // gap: an interface method may read the clock
+func OpenViaIface(b Booking, c Clock) bool { // want OpenViaIface:"pure"
+	return c.Now().Before(b.Ends) // trusted: checked where OpenViaIface is called
+}
+
+type wallClock struct{}
+
+func (wallClock) Now() time.Time { return time.Now() } // want Now:"effect TRG0301 time.Now"
+
+type fixedClock struct{ t time.Time }
+
+func (c fixedClock) Now() time.Time { return c.t }
+
+// grid: interface, at the call site
+func CheckOut(b Booking) bool {
+	return OpenViaIface(b, wallClock{}) // want "TRG0301 OpenViaIface is pure, but is passed wallClock \\(its Now method\\), which uses time.Now"
+}
+
+// grid: interface, at the call site (clean twin)
+func CheckOutAt(b Booking, at time.Time) bool { return OpenViaIface(b, fixedClock{at}) }
+
+// grid: interface, unknown value at the call site
+//
+// The concrete clock isn't known here, so it is trusted; its own callers
+// are where it gets decided.
+func CheckOutWith(b Booking, c Clock) bool {
+	return OpenViaIface(b, c) // trusted: the value's type isn't known here
+}
+
+// grid: function value, at the call site
+func Schedule(b Booking) bool { // want Schedule:"effect TRG0301 time.Now"
+	return before(time.Now, b.Ends) // want "TRG0301 before is pure, but is passed time.Now; the model has no clock"
+}
+
+// grid: function value, at the call site (clean twin)
+func ScheduleAt(b Booking, at time.Time) bool {
+	return before(func() time.Time { return at }, b.Ends)
 }
 
 // Service holds an injected clock function, a common Go pattern.
@@ -133,7 +168,7 @@ func OpenGeneric(b Booking) bool {
 	return stampOf(b).Before(b.Ends) // want "TRG0307 OpenGeneric uses example.com/grid/clock.stampOf"
 }
 
-func stampOf[T any](T) time.Time { return time.Now() }
+func stampOf[T any](T) time.Time { return time.Now() } // want stampOf:"effect TRG0301 time.Now"
 
 // grid: generic helper (clean twin)
 //
@@ -150,13 +185,13 @@ func OpenHelper(b Booking) bool {
 	return today().Before(b.Ends) // want "TRG0307 OpenHelper uses example.com/grid/clock.today"
 }
 
-func today() time.Time { return time.Now() }
+func today() time.Time { return time.Now() } // want today:"effect TRG0301 time.Now"
 
 // grid: other package
 //
 //tribrach:pure
 func OpenOtherPkg(b Booking) bool {
-	return clockutil.Today().Before(b.Ends) // gap: helpers in other packages aren't followed
+	return clockutil.Today().Before(b.Ends) // want "TRG0301 OpenOtherPkg uses time.Now \\(through example.com/grid/clockutil.Today\\)"
 }
 
 // grid: other package (clean twin)
@@ -201,7 +236,7 @@ func UntilStart(b Booking) time.Duration {
 }
 
 // IsOpenNow reads the clock; unmarked.
-func (b Booking) IsOpenNow() bool { return time.Now().Before(b.Ends) }
+func (b Booking) IsOpenNow() bool { return time.Now().Before(b.Ends) } // want IsOpenNow:"effect TRG0301 time.Now"
 
 // grid: method on a value
 //
