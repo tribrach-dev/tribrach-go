@@ -24,10 +24,11 @@ var gridRows = []struct{ rule, pkg string }{
 	{"TRG0304 shared state", "state"},
 	{"TRG0305 concurrency", "conc"},
 	{"TRG0306 map order", "maporder"},
+	{"TRG1201 one rule, every path", "guard"},
 }
 
 var (
-	wantRe    = regexp.MustCompile(`// want "(TRG\d{4})`)
+	wantRe    = regexp.MustCompile("// want [\"`](TRG\\d{4})")
 	gapRe     = regexp.MustCompile(`// gap: (.*)$`)
 	trustedRe = regexp.MustCompile(`// trusted: (.*)$`)
 	falseRe   = regexp.MustCompile(`// false-alarm: (.*)$`)

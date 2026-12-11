@@ -89,6 +89,12 @@ over `maps.Keys`, and the known false alarms are seeded `math/rand`
 generators, `fmt.Fprintf` into a local buffer, `net/url`, read-only lookup
 tables and order-free or sorted map loops.
 
+The guard row (TRG1201) shows the limits of "one rule, every path": it is
+reachability through static calls, so a function passes if it reaches the
+rule at all. It misses an early return that skips the rule on one path, a
+rule whose answer is ignored, a method value of the source, and the source
+read or passed through an interface.
+
 [`analyzer/MUTATION.md`](analyzer/MUTATION.md) is the same question asked
 mechanically: each effect (clock, randomness, I/O, shared state) is injected
 through each column into an otherwise clean pure function, and the table

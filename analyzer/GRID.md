@@ -119,3 +119,20 @@ so a fixed gap has to be flipped to caught here.
 | map order inside a helper | `FirstVia` | caught (TRG0307) |
 | sort.Strings after collecting keys | `Keys` | false alarm (TRG0306): the keys are sorted before they're used |
 | printing a map | `Show` | quiet |
+
+## TRG1201 one rule, every path
+
+3 caught, 5 gaps, 0 false alarms, 0 trusted by design, 2 clean twins quiet.
+
+| Column | Case | Result |
+|---|---|---|
+| forgets the rule | `Count` | caught (TRG1201) |
+| forgets the rule | `CountVisible` | quiet |
+| inside a closure | `Lazy` | caught (TRG1201) |
+| in a goroutine | `Prefetch` | caught (TRG1201) |
+| early return skips the rule on one path | `List` | gap: one path skips the rule; the check is reachability, not every path |
+| early return | `ListAll` | quiet |
+| the rule's answer is ignored | `Ignored` | gap: the rule is called but its answer isn't used |
+| method value | `ViaValue` | gap: a method value is called, not Registry.Servers itself |
+| interface | `ViaIface` | gap: interface calls aren't followed |
+| interface, at the call site | `ViaIfaceRegistry` | gap: passing the guarded source as an interface isn't checked |

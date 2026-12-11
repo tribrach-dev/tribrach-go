@@ -97,5 +97,5 @@ func setFlag(t *testing.T, name, value string) {
 // The stress grid: one row per rule, one case per way of reaching the
 // effect. See analyzer/GRID.md.
 func TestGrid(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "example.com/grid/clock", "example.com/grid/clockutil", "example.com/grid/random", "example.com/grid/io", "example.com/grid/state", "example.com/grid/conc", "example.com/grid/maporder")
+	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "example.com/grid/clock", "example.com/grid/clockutil", "example.com/grid/random", "example.com/grid/io", "example.com/grid/state", "example.com/grid/conc", "example.com/grid/maporder", "example.com/grid/guard")
 }
