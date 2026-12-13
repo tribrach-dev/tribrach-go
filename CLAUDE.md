@@ -6,7 +6,10 @@
   maintainers' own apps). Requirements from apps arrive in words only.
 - It reads only the core formats (manifest, vectors, annotations) and passes
   the core conformance suite in tribrach/tests/conformance. It never defines
-  formats or rules of its own; format changes go to core first.
+  formats of its own; format changes go to core first. Checks that
+  depend on this language's nature (effects, concurrency, idioms) are its
+  own rules and live here; rules about the model, and how results are
+  judged, live in core.
 - Diagnostics use the TRG prefix and name the Lean definition, the reason and
   the fix command.
 - Sign off every commit (DCO, no CLA). Agents never sign off as themselves;
